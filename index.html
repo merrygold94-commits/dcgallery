@@ -62,7 +62,6 @@
       position: relative;
     }
 
-    /* 상단 헤더 */
     .header {
       background: var(--dc-blue);
       color: #fff;
@@ -78,8 +77,8 @@
     .header-title {
       display: flex;
       align-items: center;
-      gap: 7px;
-      font-size: 16px;
+      gap: 6px;
+      font-size: 15.5px;
       font-weight: 800;
       letter-spacing: -0.3px;
       cursor: pointer;
@@ -88,7 +87,7 @@
     .header-badge {
       font-size: 10px;
       background: rgba(255, 255, 255, 0.2);
-      padding: 2px 6px;
+      padding: 2px 5px;
       border-radius: 4px;
       font-weight: 700;
     }
@@ -102,19 +101,24 @@
     .header-actions {
       display: flex;
       align-items: center;
-      gap: 6px;
+      gap: 5px;
     }
 
     .icon-btn {
       background: rgba(255, 255, 255, 0.14);
       border: none;
       color: #fff;
-      padding: 6px 9px;
+      padding: 6px 8px;
       border-radius: 6px;
-      font-size: 12px;
-      font-weight: 600;
+      font-size: 11.5px;
+      font-weight: 700;
       cursor: pointer;
       position: relative;
+    }
+
+    .icon-btn.auto-on {
+      background: #10b981;
+      color: #fff;
     }
 
     .notif-dot {
@@ -134,7 +138,6 @@
       padding: 0 4px;
     }
 
-    /* 실시간 떡밥 배너 */
     .hot-banner {
       background: var(--surface-sub);
       border-bottom: 1px solid var(--border);
@@ -164,7 +167,6 @@
       font-weight: 600;
     }
 
-    /* 탭 바 */
     .tabs {
       display: flex;
       border-bottom: 1px solid var(--border);
@@ -194,7 +196,6 @@
       border-bottom-color: var(--dc-accent);
     }
 
-    /* 검색바 */
     .search-bar {
       padding: 8px 12px;
       border-bottom: 1px solid var(--border);
@@ -225,7 +226,6 @@
       cursor: pointer;
     }
 
-    /* 게시글 목록 */
     .post-item {
       padding: 11px 14px;
       border-bottom: 1px solid var(--border);
@@ -308,7 +308,6 @@
       color: var(--text);
     }
 
-    /* 상세 보기 */
     .detail-header {
       padding: 10px 14px;
       border-bottom: 1px solid var(--border);
@@ -373,7 +372,6 @@
       color: var(--dc-accent);
     }
 
-    /* 댓글 영역 */
     .comments-header {
       padding: 10px 14px;
       background: var(--surface-sub);
@@ -442,7 +440,6 @@
       margin-right: 4px;
     }
 
-    /* 댓글 입력창 */
     .comment-form {
       padding: 12px 14px;
       background: var(--surface-sub);
@@ -500,7 +497,6 @@
       cursor: pointer;
     }
 
-    /* 글쓰기 폼 */
     .write-box {
       padding: 14px;
       display: flex;
@@ -534,7 +530,6 @@
       font-family: inherit;
     }
 
-    /* 하단 네비게이션 */
     .bottom-nav {
       position: fixed;
       bottom: 0;
@@ -575,7 +570,6 @@
       font-size: 17px;
     }
 
-    /* 모달 */
     .modal-backdrop {
       position: fixed;
       inset: 0;
@@ -633,7 +627,6 @@
       display: none;
     }
 
-    /* 쪽지함 */
     .dm-thread {
       padding: 12px 14px;
       border-bottom: 1px solid var(--border);
@@ -683,7 +676,6 @@
   <div class="loading-toast" id="loadingToast">갤러리 주민들이 글 쓰는 중...</div>
 
   <div class="app-container" id="app">
-    <!-- 헤더 -->
     <div class="header">
       <div onclick="goHome()">
         <div class="header-title">
@@ -693,6 +685,7 @@
         <div class="header-sub" id="galSubDisplay">실시간 접속 1,428명 · 개념글 컷 10</div>
       </div>
       <div class="header-actions">
+        <button class="icon-btn" id="autoBtn" onclick="toggleAutoRegen()">⏱️ 자동OFF</button>
         <button class="icon-btn" onclick="openModal('notifModal')">
           🔔
           <span class="notif-dot" id="notifBadge" style="display:none;">0</span>
@@ -702,16 +695,13 @@
       </div>
     </div>
 
-    <!-- 실시간 떡밥 -->
     <div class="hot-banner" onclick="openHotPost()">
       <span class="hot-tag">실북갤</span>
       <span class="hot-text" id="hotBannerText">방금 편의점 알바하다가 전애인 마주친 썰 푼다</span>
     </div>
 
-    <!-- 메인 뷰 영역 -->
     <div id="mainView"></div>
 
-    <!-- 하단 네비게이션 -->
     <div class="bottom-nav">
       <button class="nav-btn active" id="nav-list" onclick="goHome()">
         <span class="nav-icon">☰</span>
@@ -758,15 +748,24 @@
         <label class="field-label">모델명</label>
         <input type="text" id="cfgModel" class="write-input" style="width:100%;" placeholder="google/gemini-3-flash-preview" />
         <div style="font-size:11px; color:var(--text-sub); margin-top:4px;">
-          OpenRouter 예시: <code>google/gemini-3-flash-preview</code>, <code>google/gemini-2.5-flash</code><br/>
-          Google AI Studio 예시: <code>gemini-2.5-flash</code>
+          추천: <code>google/gemini-3-flash-preview</code> (한국 커뮤니티 말투·정보 최고)<br/>
+          대안: <code>deepseek/deepseek-v3.2</code> (개그·티키타카용)
         </div>
+      </div>
+
+      <div>
+        <label class="field-label">자동 리젠 주기 (상단 [⏱️ 자동] 버튼으로 켜고 끄기)</label>
+        <select id="cfgAutoSec" class="write-select" style="width:100%;">
+          <option value="60">1분마다 자동 리젠 (최대 5회 연속)</option>
+          <option value="120" selected>2분마다 자동 리젠 (최대 5회 연속)</option>
+          <option value="300">5분마다 자동 리젠 (최대 5회 연속)</option>
+        </select>
       </div>
 
       <div>
         <label class="field-label">갤러리 이름 & 분위기 커스텀</label>
         <input type="text" id="cfgGalName" class="write-input" style="width:100%; margin-bottom:6px;" value="아무말 마이너 갤러리" />
-        <textarea id="cfgGalVibe" class="comment-textarea" style="min-height:60px;" placeholder="예: 현실 한국 2030 유머/일상/썰 위주. 반말 음슴체 사용."></textarea>
+        <textarea id="cfgGalVibe" class="comment-textarea" style="min-height:60px;"></textarea>
       </div>
 
       <div>
@@ -794,12 +793,13 @@
   </div>
 
   <script>
-    const STORAGE_KEY = "dc_ai_sim_v1";
+    const STORAGE_KEY = "dc_ai_sim_v2";
 
     const DEFAULT_SETTINGS = {
       provider: "openrouter",
       apiKey: "",
       model: "google/gemini-3-flash-preview",
+      autoSec: 120,
       galName: "아무말 마이너 갤러리",
       galVibe: "한국 디시인사이드 특유의 반말·음슴체(~함, ~임, ~냐, ㅋㅋ), 드립, 티키타카가 살아있는 커뮤니티. 유머/썰 탭은 드립과 팩폭 위주, 질문/정보 탭은 각 분야 고인물들이 나타나 실제 정확한 팩트와 현실 꿀팁을 반말로 친절히 알려줌.",
       userNick: "ㅇㅇ",
@@ -842,24 +842,6 @@
           { id: 13, author: "팩폭기", isGonik: true, text: "잠수이별한 인간이 숙취해소제 두 병 샀으면 옆에 누구 있다는 뜻 아님?", time: "19:46", replyTo: null },
           { id: 14, author: "ㅇㅇ(106.101)", isGonik: false, text: "와 팩폭기 뼈 부러지는 소리 여기까지 들리네 ㄷㄷ", time: "19:47", replyTo: "팩폭기" }
         ]
-      },
-      {
-        id: 1003,
-        category: "질문/정보",
-        title: "사회초년생인데 연말정산 월세 세액공제 조건 정확히 뭐임?",
-        author: "ㅇㅇ(223.38)",
-        isGonik: false,
-        time: "19:50",
-        views: 412,
-        upvotes: 12,
-        downvotes: 0,
-        isConcept: true,
-        content: "작년에 원룸 자취 시작했는데 집주인 동의 없어도 신청 된다는 말이 있고 안 된다는 말이 있어서 헷갈림.\n총급여랑 주택 기준이랑 필요한 서류 딱 핵심만 알려줄 고닉 있음?",
-        comments: [
-          { id: 21, author: "세무고인물", isGonik: true, text: "집주인 동의 전혀 필요 없음. 핵심 조건 4개만 체크하셈.\n1) 무주택 세대주(세대원이면 세대주가 안 받았을 때 가능)\n2) 총급여 8천만원 이하 (종합소득 7천만원 이하)\n3) 국민주택규모(85㎡) 이하 또는 기준시가 4억원 이하 주택(오피스텔·고시원 포함)\n4) 임대차계약서 주소지랑 주민등록등본 전입신고 주소지가 100% 일치할 것.\n\n서류는 등본, 임대차계약서 사본, 월세 계좌이체 내역서 3개만 홈택스에 올리면 됨.", time: "19:52", replyTo: null },
-          { id: 22, author: "ㅇㅇ(223.38)", isGonik: false, isOp: true, text: "오 전입신고 10월에 했는데 그럼 10~12월 치만 되는 거임?", time: "19:54", replyTo: "세무고인물" },
-          { id: 23, author: "세무고인물", isGonik: true, text: "ㅇㅇ 정확함. 전입신고 완료된 날짜 이후 납부한 월세분부터 일할/월할 계산해서 공제됨. 만약 집주인 눈치 보이면 퇴사하거나 이사 나간 뒤 5년 안에 경정청구로 한 번에 돌려받아도 됨.", time: "19:55", replyTo: "ㅇㅇ(223.38)" }
-        ]
       }
     ];
 
@@ -867,15 +849,19 @@
       settings: { ...DEFAULT_SETTINGS },
       posts: [...INITIAL_POSTS],
       notifs: [],
-      dms: {}, // { nick: [ { from: 'me'|'them', text, time } ] }
+      dms: {},
       activeTab: "전체글",
       searchQuery: "",
-      view: "list", // 'list' | 'detail' | 'write' | 'dmList' | 'dmChat'
+      view: "list",
       currentPostId: null,
       replyTarget: null,
       currentDmNick: null,
       nextPostId: 1004
     };
+
+    let autoTimer = null;
+    let autoRunCount = 0;
+    let isBusy = false;
 
     function loadState() {
       try {
@@ -940,6 +926,49 @@
       } else {
         dBadge.style.display = "none";
       }
+    }
+
+    /* ================= 자동 리젠 타이머 ================= */
+    function toggleAutoRegen() {
+      const btn = document.getElementById("autoBtn");
+      if (autoTimer) {
+        clearInterval(autoTimer);
+        autoTimer = null;
+        autoRunCount = 0;
+        btn.classList.remove("auto-on");
+        btn.textContent = "⏱️ 자동OFF";
+        return;
+      }
+
+      if (!state.settings.apiKey) {
+        alert("먼저 [⚙️ API] 버튼을 눌러 API 키를 입력해 주세요!");
+        openModal("settingsModal");
+        return;
+      }
+
+      autoRunCount = 0;
+      const sec = Number(state.settings.autoSec) || 120;
+      btn.classList.add("auto-on");
+      btn.textContent = `⏱️ ${sec}초ON`;
+
+      autoTimer = setInterval(async () => {
+        if (isBusy) return;
+        autoRunCount += 1;
+        if (autoRunCount > 5) {
+          toggleAutoRegen();
+          showToast("비용 보호를 위해 자동 리젠(5회)이 일시정지되었습니다.");
+          setTimeout(hideToast, 3000);
+          return;
+        }
+
+        // 현재 글 상세 화면에 있으면 해당 글에 새 댓글 추가, 목록 화면이면 새 글 리젠
+        if (state.view === "detail" && state.currentPostId) {
+          const post = state.posts.find((p) => p.id === state.currentPostId);
+          if (post) await generateAiRepliesForPost(post, "시간이 지나 추가 댓글이 달림", true);
+        } else {
+          await refreshGalleryPosts(true);
+        }
+      }, sec * 1000);
     }
 
     function nowTimeStr() {
@@ -1029,6 +1058,7 @@
         document.getElementById("cfgProvider").value = state.settings.provider;
         document.getElementById("cfgApiKey").value = state.settings.apiKey;
         document.getElementById("cfgModel").value = state.settings.model;
+        document.getElementById("cfgAutoSec").value = String(state.settings.autoSec || 120);
         document.getElementById("cfgGalName").value = state.settings.galName;
         document.getElementById("cfgGalVibe").value = state.settings.galVibe;
         document.getElementById("cfgUserNick").value = state.settings.userNick;
@@ -1060,6 +1090,7 @@
       state.settings.provider = document.getElementById("cfgProvider").value;
       state.settings.apiKey = document.getElementById("cfgApiKey").value.trim();
       state.settings.model = document.getElementById("cfgModel").value.trim() || "google/gemini-3-flash-preview";
+      state.settings.autoSec = Number(document.getElementById("cfgAutoSec").value) || 120;
       state.settings.galName = document.getElementById("cfgGalName").value.trim() || "아무말 마이너 갤러리";
       state.settings.galVibe = document.getElementById("cfgGalVibe").value.trim() || DEFAULT_SETTINGS.galVibe;
       state.settings.userNick = document.getElementById("cfgUserNick").value.trim() || "ㅇㅇ";
@@ -1182,9 +1213,11 @@
       return raw.replace(/^```json\s*/i, "").replace(/^```\s*/i, "").replace(/```\s*$/i, "").trim();
     }
 
-    /* ================= AI 액션 1: 갤러리 새로고침 (새 글 + 베댓 생성) ================= */
-    async function refreshGalleryPosts() {
-      showToast("갤러리 주민들이 새 글 올리는 중...");
+    /* ================= AI 액션 1: 갤러리 새로고침 ================= */
+    async function refreshGalleryPosts(isAuto = false) {
+      if (isBusy) return;
+      isBusy = true;
+      showToast(isAuto ? "⏱️ 자동 리젠: 새 글 올라오는 중..." : "갤러리 주민들이 새 글 올리는 중...");
       try {
         const recentTitles = state.posts.slice(0, 6).map((p) => `[${p.category}] ${p.title}`).join("\n");
         const sysPrompt = `너는 한국 디시인사이드 마이너 갤러리 시뮬레이터 엔진이다.
@@ -1194,7 +1227,7 @@
 규칙:
 1. 반드시 순수 JSON 객체만 출력하라.
 2. 유동닉은 "ㅇㅇ(숫자.숫자)" 형태(예: ㅇㅇ(118.235)), 고정닉(고닉)은 한국 커뮤니티스러운 재치 있는 닉네임(예: 월급도둑, 세무고인물, 방구석평론가, 팩폭기 등)을 섞어라.
-3. 말투는 실제 디시인사이드 반말·음슴체(~함, ~임, ~냐, ~노/누 금지, ㅋㅋ, ㄹㅇ, ㄷㄷ 등 자연스러운 인터넷 구어체)를 사용하라.
+3. 말투는 실제 디시인사이드 반말·음슴체(~함, ~임, ~냐, ㅋㅋ, ㄹㅇ, ㄷㄷ 등 자연스러운 인터넷 구어체)를 사용하라.
 4. 카테고리는 "유머/드립", "질문/정보", "썰/고민" 중 하나로 배정하라.
 5. "질문/정보" 글의 댓글에는 해당 분야 고인물이 등장해 실제로 유용하고 정확한 현실 팁이나 정보를 반말로 알려주어라.
 6. "유머/드립", "썰/고민" 글의 댓글에는 팩폭러, 드립러, 자기들끼리 대댓글(replyTo에 대상 닉네임 기입)로 싸우거나 티키타카하는 반응을 넣어라.
@@ -1219,7 +1252,7 @@
         const userPrompt = `기존 최근 글 목록(중복 주제 피할 것):
 ${recentTitles}
 
-지금 갤러리에서 실시간으로 올라올 법한 흥미로운 새 게시글 4개를 생성해 줘. (유머/드립 2개, 썰/고민 1개, 질문/정보 1개 비율 추천. 각 글마다 댓글+대댓글 3~5개 포함)`;
+지금 갤러리에서 실시간으로 올라올 법한 흥미로운 새 게시글 ${isAuto ? "2개" : "4개"}를 생성해 줘.`;
 
         const result = await callLLM(sysPrompt, userPrompt);
         const newPosts = Array.isArray(result.posts) ? result.posts : [];
@@ -1230,12 +1263,13 @@ ${recentTitles}
 
         newPosts.reverse().forEach((np) => {
           const pid = state.nextPostId++;
+          const postAuthor = np.author || `ㅇㅇ(${randomIp()})`;
           const upvotes = Number(np.upvotes) || Math.floor(Math.random() * 15);
           normals.unshift({
             id: pid,
             category: ["유머/드립", "질문/정보", "썰/고민"].includes(np.category) ? np.category : "유머/드립",
             title: np.title || "제목 없음",
-            author: np.author || `ㅇㅇ(${randomIp()})`,
+            author: postAuthor,
             isGonik: Boolean(np.isGonik),
             time: tStr,
             views: Math.floor(Math.random() * 180) + 15,
@@ -1257,18 +1291,21 @@ ${recentTitles}
         state.posts = [...notices, ...normals];
         saveState();
         updateHeaderInfo();
-        if (state.view !== "list") goHome();
+        if (!isAuto && state.view !== "list") goHome();
         else render();
       } catch (e) {
-        if (e.message !== "NO_API_KEY") alert(e.message);
+        if (!isAuto && e.message !== "NO_API_KEY") alert(e.message);
       } finally {
+        isBusy = false;
         hideToast();
       }
     }
 
-    /* ================= AI 액션 2: 유저 게시글에 AI 댓글·대댓글 + 쪽지 생성 ================= */
-    async function generateAiRepliesForPost(post, triggerContext = "") {
-      showToast("갤러리 주민들이 댓글 다는 중...");
+    /* ================= AI 액션 2: 댓글·대댓글 생성 (사칭 100% 차단) ================= */
+    async function generateAiRepliesForPost(post, triggerContext = "", isAuto = false) {
+      if (isBusy) return;
+      isBusy = true;
+      showToast(isAuto ? "⏱️ 자동 리젠: 새 댓글 달리는 중..." : "갤러리 주민들이 댓글 다는 중...");
       try {
         const isInfo = post.category === "질문/정보";
         const commentLog = post.comments.map((c) => `${c.author}${c.replyTo ? ` -> @${c.replyTo}` : ""}: ${c.text}`).join("\n");
@@ -1276,33 +1313,36 @@ ${recentTitles}
         const sysPrompt = `너는 한국 디시인사이드 마이너 갤러리(${state.settings.galName})의 AI 주민들이다.
 분위기: ${state.settings.galVibe}
 
-규칙:
+절대 금지 규칙 (매우 중요):
+- 게시글 작성자(글쓴이) "${post.author}" 또는 유저 닉네임 "${state.settings.userNick}" 명의의 댓글/대댓글은 절대 생성하지 마라! 글쓴이 사칭 금지! 오직 제3자 갤러리 주민들만 댓글을 단다.
+
+일반 규칙:
 1. 반드시 JSON만 출력하라.
 2. ${isInfo
   ? `[질문/정보] 게시글이다. 말투는 커뮤니티 반말·음슴체를 유지하되, 사실 정보·수치·원리·방법은 절대 지어내지 말고 정확하고 실용적인 꿀팁과 장단점 비교를 제공하라. 분야 고인물 닉네임(예: 현직자, 컴덕, 세무고인물 등)을 최소 1명 이상 포함하라.`
-  : `[${post.category}] 게시글이다. 실제 커뮤니티처럼 드립, 공감, 팩폭, 과몰입 훈수, 그리고 댓글 작성자들끼리 대댓글(replyTo)로 티키타카하거나 투닥거리는 생생한 반응을 4~6개 만들어라.`}
-3. 글쓴이(OP) 닉네임은 "${post.author}"이다. OP에게 대댓글을 달 때는 replyTo에 "${post.author}"를 넣어라.
-4. 가끔(30% 확률) 특정 댓글 작성자가 비밀 이야기를 하고 싶다며 "dmInvite" 필드에 짧은 1:1 쪽지(DM) 첫 메시지를 함께 보낼 수 있다. 불필요하면 null로 두어라.
+  : `[${post.category}] 게시글이다. 실제 커뮤니티처럼 드립, 공감, 팩폭, 과몰입 훈수, 그리고 제3자 댓글 작성자들끼리 대댓글(replyTo)로 티키타카하거나 투닥거리는 생생한 반응을 3~5개 만들어라.`}
+3. 글쓴이("${post.author}")에게 말 걸 때는 replyTo에만 "${post.author}"를 적고, author는 반드시 다른 제3자 닉네임으로 적어라.
+4. 가끔(25% 확률) 특정 댓글 작성자가 비밀 이야기를 하고 싶다며 "dmInvite" 필드에 짧은 1:1 쪽지(DM) 첫 메시지를 함께 보낼 수 있다. 불필요하면 null로 두어라.
 
 출력 JSON 스키마:
 {
-  "upvotesDelta": 0~18 사이 정수,
+  "upvotesDelta": 0~15 사이 정수,
   "comments": [
-    { "author": "닉네임", "isGonik": true/false, "text": "댓글 내용", "replyTo": null 또는 "대상닉네임" }
+    { "author": "제3자닉네임", "isGonik": true/false, "text": "댓글 내용", "replyTo": null 또는 "대상닉네임" }
   ],
   "dmInvite": null 또는 { "author": "쪽지보낸닉네임", "message": "쪽지 첫 인사 내용" }
 }`;
 
         const userPrompt = `게시글 카테고리: ${post.category}
 제목: ${post.title}
-작성자: ${post.author}
+글쓴이(사칭 절대 금지): ${post.author}
 본문:
 ${post.content}
 
 현재까지 달린 댓글:
 ${commentLog || "(아직 없음)"}
 
-${triggerContext ? `방금 발생한 상황: ${triggerContext}` : "이 글에 달릴 새로운 댓글과 대댓글들을 생성해 줘."}`;
+${triggerContext ? `방금 발생한 상황: ${triggerContext}` : "이 글에 달릴 새로운 제3자 주민들의 댓글들을 생성해 줘."}`;
 
         const result = await callLLM(sysPrompt, userPrompt);
         const tStr = nowTimeStr();
@@ -1314,18 +1354,29 @@ ${triggerContext ? `방금 발생한 상황: ${triggerContext}` : "이 글에 �
 
         const added = Array.isArray(result.comments) ? result.comments : [];
         added.forEach((c, idx) => {
+          let cAuthor = (c.author || "").trim() || `ㅇㅇ(${randomIp()})`;
+          // 코드 레벨 강제 사칭 차단: 글쓴이나 유저 닉네임과 동일하면 강제로 다른 제3자 유동닉으로 치환
+          if (
+            cAuthor === post.author ||
+            cAuthor === state.settings.userNick ||
+            (post.isUserPost && cAuthor.startsWith(state.settings.userNick + "("))
+          ) {
+            cAuthor = `ㅇㅇ(${randomIp()})`;
+          }
+
           post.comments.push({
             id: Date.now() + idx + Math.floor(Math.random() * 1000),
-            author: c.author || `ㅇㅇ(${randomIp()})`,
-            isGonik: Boolean(c.isGonik),
+            author: cAuthor,
+            isGonik: Boolean(c.isGonik) && !cAuthor.startsWith("ㅇㅇ("),
+            isOp: false,
             text: c.text || "",
             time: tStr,
             replyTo: c.replyTo || null
           });
 
-          if (post.isUserPost || (c.replyTo && c.replyTo === state.settings.userNick)) {
+          if (post.isUserPost || (c.replyTo && (c.replyTo === post.author || c.replyTo === state.settings.userNick))) {
             state.notifs.unshift({
-              message: `${c.author}님이 댓글을 남겼습니다: "${(c.text || "").slice(0, 24)}..."`,
+              message: `${cAuthor}님이 댓글을 남겼습니다: "${(c.text || "").slice(0, 24)}..."`,
               postId: post.id,
               postTitle: post.title,
               time: tStr,
@@ -1336,27 +1387,30 @@ ${triggerContext ? `방금 발생한 상황: ${triggerContext}` : "이 글에 �
 
         if (result.dmInvite && result.dmInvite.author && result.dmInvite.message) {
           const sender = result.dmInvite.author;
-          if (!state.dms[sender]) state.dms[sender] = [];
-          state.dms[sender].push({
-            from: "them",
-            text: result.dmInvite.message,
-            time: tStr,
-            unread: true
-          });
-          state.notifs.unshift({
-            message: `✉️ ${sender}님에게서 비밀 쪽지가 도착했습니다.`,
-            dmNick: sender,
-            postTitle: "1:1 쪽지함",
-            time: tStr,
-            read: false
-          });
+          if (sender !== post.author && sender !== state.settings.userNick) {
+            if (!state.dms[sender]) state.dms[sender] = [];
+            state.dms[sender].push({
+              from: "them",
+              text: result.dmInvite.message,
+              time: tStr,
+              unread: true
+            });
+            state.notifs.unshift({
+              message: `✉️ ${sender}님에게서 비밀 쪽지가 도착했습니다.`,
+              dmNick: sender,
+              postTitle: "1:1 쪽지함",
+              time: tStr,
+              read: false
+            });
+          }
         }
 
         saveState();
         render();
       } catch (e) {
-        if (e.message !== "NO_API_KEY") alert(e.message);
+        if (!isAuto && e.message !== "NO_API_KEY") alert(e.message);
       } finally {
+        isBusy = false;
         hideToast();
       }
     }
@@ -1447,11 +1501,11 @@ JSON만 출력: { "reply": "답장 텍스트" }`;
       const text = document.getElementById("commentText").value.trim();
       if (!text) return;
 
-      const author = nickInput === "ㅇㅇ" ? `ㅇㅇ(${randomIp()})` : nickInput;
+      const author = post.isUserPost ? post.author : (nickInput === "ㅇㅇ" ? `ㅇㅇ(${randomIp()})` : nickInput);
       post.comments.push({
         id: Date.now(),
         author,
-        isGonik: nickInput !== "ㅇㅇ",
+        isGonik: !author.startsWith("ㅇㅇ("),
         isOp: Boolean(post.isUserPost),
         text,
         time: nowTimeStr(),
@@ -1609,8 +1663,8 @@ JSON만 출력: { "reply": "답장 텍스트" }`;
               </div>
             ` : ""}
             <div class="nick-row">
-              <input type="text" id="commentNick" class="nick-input" value="${escapeHtml(state.settings.userNick)}" placeholder="닉네임" />
-              <span style="font-size:11.5px; color:var(--text-sub); align-self:center;">'ㅇㅇ' 입력 시 유동IP 자동 부여</span>
+              <input type="text" id="commentNick" class="nick-input" value="${escapeHtml(post.isUserPost ? post.author : state.settings.userNick)}" placeholder="닉네임" />
+              <span style="font-size:11.5px; color:var(--text-sub); align-self:center;">내 글에선 글쓴이 닉네임 자동 유지</span>
             </div>
             <textarea id="commentText" class="comment-textarea" placeholder="댓글을 입력하세요 (등록 시 AI 주민들이 반응합니다)"></textarea>
             <button class="submit-btn" onclick="submitNewComment()">댓글 등록</button>
