@@ -62,58 +62,84 @@
       position: relative;
     }
 
+    /* 상단 헤더 (모바일 한 줄 정렬 최적화) */
     .header {
       background: var(--dc-blue);
       color: #fff;
-      padding: 12px 14px;
+      padding: 11px 12px;
       display: flex;
       justify-content: space-between;
       align-items: center;
+      gap: 8px;
       position: sticky;
       top: 0;
       z-index: 30;
     }
 
-    .header-title {
-      display: flex;
-      align-items: center;
-      gap: 6px;
-      font-size: 15.5px;
-      font-weight: 800;
-      letter-spacing: -0.3px;
+    .header-left {
+      min-width: 0;
+      flex: 1;
       cursor: pointer;
     }
 
+    .header-title {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 15px;
+      font-weight: 800;
+      letter-spacing: -0.4px;
+      white-space: nowrap;
+    }
+
+    .header-title-text {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
     .header-badge {
-      font-size: 10px;
-      background: rgba(255, 255, 255, 0.2);
-      padding: 2px 5px;
+      font-size: 9.5px;
+      background: rgba(255, 255, 255, 0.22);
+      padding: 1px 5px;
       border-radius: 4px;
       font-weight: 700;
+      flex-shrink: 0;
     }
 
     .header-sub {
-      font-size: 11px;
-      color: rgba(255, 255, 255, 0.8);
+      font-size: 10.5px;
+      color: rgba(255, 255, 255, 0.82);
       margin-top: 2px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
     }
 
     .header-actions {
       display: flex;
       align-items: center;
-      gap: 5px;
+      gap: 4px;
+      flex-shrink: 0;
     }
 
     .icon-btn {
-      background: rgba(255, 255, 255, 0.14);
+      background: rgba(255, 255, 255, 0.15);
       border: none;
       color: #fff;
-      padding: 6px 8px;
+      height: 30px;
+      padding: 0 7px;
       border-radius: 6px;
-      font-size: 11.5px;
+      font-size: 11px;
       font-weight: 700;
       cursor: pointer;
       position: relative;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+      white-space: nowrap;
+      flex-shrink: 0;
     }
 
     .icon-btn.auto-on {
@@ -123,25 +149,25 @@
 
     .notif-dot {
       position: absolute;
-      top: -3px;
-      right: -3px;
+      top: -4px;
+      right: -4px;
       background: var(--danger);
       color: #fff;
-      font-size: 10px;
+      font-size: 9.5px;
       font-weight: 700;
-      min-width: 16px;
-      height: 16px;
+      min-width: 15px;
+      height: 15px;
       border-radius: 999px;
       display: flex;
       align-items: center;
       justify-content: center;
-      padding: 0 4px;
+      padding: 0 3px;
     }
 
     .hot-banner {
       background: var(--surface-sub);
       border-bottom: 1px solid var(--border);
-      padding: 8px 14px;
+      padding: 8px 12px;
       font-size: 12.5px;
       display: flex;
       align-items: center;
@@ -179,12 +205,12 @@
 
     .tab-btn {
       flex: 1;
-      min-width: 72px;
-      padding: 11px 6px;
+      min-width: 68px;
+      padding: 11px 4px;
       border: none;
       background: transparent;
       color: var(--text-sub);
-      font-size: 13px;
+      font-size: 12.5px;
       font-weight: 700;
       cursor: pointer;
       border-bottom: 2.5px solid transparent;
@@ -224,6 +250,7 @@
       font-size: 12.5px;
       font-weight: 700;
       cursor: pointer;
+      white-space: nowrap;
     }
 
     .post-item {
@@ -354,17 +381,18 @@
     }
 
     .vote-btn {
-      padding: 9px 18px;
+      padding: 9px 14px;
       border-radius: 8px;
       border: 1px solid var(--border);
       background: var(--surface);
       color: var(--text);
-      font-size: 13px;
+      font-size: 12.5px;
       font-weight: 700;
       cursor: pointer;
       display: flex;
       align-items: center;
-      gap: 6px;
+      justify-content: center;
+      gap: 5px;
     }
 
     .vote-btn.up {
@@ -625,6 +653,7 @@
       z-index: 60;
       box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25);
       display: none;
+      white-space: nowrap;
     }
 
     .dm-thread {
@@ -677,15 +706,15 @@
 
   <div class="app-container" id="app">
     <div class="header">
-      <div onclick="goHome()">
+      <div class="header-left" onclick="goHome()">
         <div class="header-title">
-          <span id="galTitleDisplay">아무말 마이너 갤러리</span>
+          <span class="header-title-text" id="galTitleDisplay">아무말 마이너 갤러리</span>
           <span class="header-badge">MG</span>
         </div>
-        <div class="header-sub" id="galSubDisplay">실시간 접속 1,428명 · 개념글 컷 10</div>
+        <div class="header-sub" id="galSubDisplay">접속 1,428명 · 념글 10</div>
       </div>
       <div class="header-actions">
-        <button class="icon-btn" id="autoBtn" onclick="toggleAutoRegen()">⏱️ 자동OFF</button>
+        <button class="icon-btn" id="autoBtn" onclick="toggleAutoRegen()">⏱️ 자동</button>
         <button class="icon-btn" onclick="openModal('notifModal')">
           🔔
           <span class="notif-dot" id="notifBadge" style="display:none;">0</span>
@@ -774,7 +803,14 @@
       </div>
 
       <button class="submit-btn" onclick="saveSettings()">설정 저장</button>
-      <button class="vote-btn" style="justify-content:center; color:var(--danger);" onclick="resetAllData()">게시판 데이터 초기화</button>
+
+      <div style="display:flex; gap:8px;">
+        <button class="vote-btn" style="flex:1;" onclick="exportBackupJson()">💾 데이터 백업</button>
+        <button class="vote-btn" style="flex:1;" onclick="document.getElementById('importFile').click()">📂 백업 불러오기</button>
+        <input type="file" id="importFile" accept=".json" style="display:none;" onchange="importBackupJson(event)" />
+      </div>
+
+      <button class="vote-btn" style="color:var(--danger);" onclick="resetAllData()">게시판 데이터 초기화</button>
     </div>
   </div>
 
@@ -793,7 +829,8 @@
   </div>
 
   <script>
-    const STORAGE_KEY = "dc_ai_sim_v2";
+    const STORAGE_KEY = "dc_ai_sim_main";
+    const LEGACY_KEYS = ["dc_ai_sim_v2", "dc_ai_sim_v1"];
 
     const DEFAULT_SETTINGS = {
       provider: "openrouter",
@@ -865,13 +902,52 @@
 
     function loadState() {
       try {
-        const raw = JSON.parse(localStorage.getItem(STORAGE_KEY) || "null");
+        let raw = JSON.parse(localStorage.getItem(STORAGE_KEY) || "null");
+
+        // 기존 v2 / v1 데이터가 있으면 자동 마이그레이션 및 병합 복구
+        const legacyV2 = JSON.parse(localStorage.getItem("dc_ai_sim_v2") || "null");
+        const legacyV1 = JSON.parse(localStorage.getItem("dc_ai_sim_v1") || "null");
+
+        if (!raw) {
+          raw = legacyV2 || legacyV1 || null;
+        }
+
         if (raw) {
-          state.settings = { ...DEFAULT_SETTINGS, ...(raw.settings || {}) };
-          if (Array.isArray(raw.posts) && raw.posts.length > 0) state.posts = raw.posts;
-          if (Array.isArray(raw.notifs)) state.notifs = raw.notifs;
-          if (raw.dms && typeof raw.dms === "object") state.dms = raw.dms;
-          if (raw.nextPostId) state.nextPostId = raw.nextPostId;
+          state.settings = {
+            ...DEFAULT_SETTINGS,
+            ...(legacyV1?.settings || {}),
+            ...(legacyV2?.settings || {}),
+            ...(raw.settings || {})
+          };
+          if (!state.settings.apiKey) {
+            state.settings.apiKey = legacyV2?.settings?.apiKey || legacyV1?.settings?.apiKey || "";
+          }
+
+          // 게시글 병합 (v1, v2에 있던 사용자 글/생성 글 모두 살림)
+          const mergedMap = new Map();
+          const addPosts = (arr) => {
+            if (!Array.isArray(arr)) return;
+            arr.forEach((p) => {
+              if (p && p.id && !mergedMap.has(p.id)) {
+                mergedMap.set(p.id, p);
+              }
+            });
+          };
+          addPosts(raw.posts);
+          addPosts(legacyV2?.posts);
+          addPosts(legacyV1?.posts);
+
+          if (mergedMap.size > 0) {
+            const all = Array.from(mergedMap.values());
+            const notices = all.filter((p) => p.category === "공지");
+            const normals = all.filter((p) => p.category !== "공지").sort((a, b) => b.id - a.id);
+            state.posts = [...notices, ...normals];
+            state.nextPostId = Math.max(1004, ...all.map((p) => Number(p.id) || 1000)) + 1;
+          }
+
+          state.notifs = [...(raw.notifs || []), ...(legacyV1?.notifs || [])].slice(0, 50);
+          state.dms = { ...(legacyV1?.dms || {}), ...(legacyV2?.dms || {}), ...(raw.dms || {}) };
+          saveState();
         }
       } catch (_) {}
 
@@ -895,10 +971,52 @@
       updateBadges();
     }
 
+    function exportBackupJson() {
+      const payload = JSON.stringify({
+        exportedAt: new Date().toISOString(),
+        settings: state.settings,
+        posts: state.posts,
+        notifs: state.notifs,
+        dms: state.dms,
+        nextPostId: state.nextPostId
+      }, null, 2);
+      const blob = new Blob([payload], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `gallery_backup_${new Date().toISOString().slice(0, 10)}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    function importBackupJson(event) {
+      const file = event.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        try {
+          const data = JSON.parse(e.target.result);
+          if (data.settings) state.settings = { ...DEFAULT_SETTINGS, ...data.settings };
+          if (Array.isArray(data.posts)) state.posts = data.posts;
+          if (Array.isArray(data.notifs)) state.notifs = data.notifs;
+          if (data.dms) state.dms = data.dms;
+          if (data.nextPostId) state.nextPostId = data.nextPostId;
+          saveState();
+          updateHeaderInfo();
+          closeModal("settingsModal");
+          goHome();
+          alert("백업 데이터를 성공적으로 불러왔습니다!");
+        } catch (_) {
+          alert("올바른 백업 JSON 파일이 아닙니다.");
+        }
+      };
+      reader.readAsText(file);
+    }
+
     function updateHeaderInfo() {
       document.getElementById("galTitleDisplay").textContent = state.settings.galName;
       const randOnline = 1100 + Math.floor(Math.random() * 600);
-      document.getElementById("galSubDisplay").textContent = `실시간 접속 ${randOnline.toLocaleString()}명 · 개념글 컷 10`;
+      document.getElementById("galSubDisplay").textContent = `접속 ${randOnline.toLocaleString()}명 · 념글 10`;
 
       const hotCandidates = state.posts.filter((p) => p.category !== "공지");
       if (hotCandidates.length > 0) {
@@ -936,7 +1054,7 @@
         autoTimer = null;
         autoRunCount = 0;
         btn.classList.remove("auto-on");
-        btn.textContent = "⏱️ 자동OFF";
+        btn.textContent = "⏱️ 자동";
         return;
       }
 
@@ -949,7 +1067,7 @@
       autoRunCount = 0;
       const sec = Number(state.settings.autoSec) || 120;
       btn.classList.add("auto-on");
-      btn.textContent = `⏱️ ${sec}초ON`;
+      btn.textContent = `⏱️ ${sec}s`;
 
       autoTimer = setInterval(async () => {
         if (isBusy) return;
@@ -961,7 +1079,6 @@
           return;
         }
 
-        // 현재 글 상세 화면에 있으면 해당 글에 새 댓글 추가, 목록 화면이면 새 글 리젠
         if (state.view === "detail" && state.currentPostId) {
           const post = state.posts.find((p) => p.id === state.currentPostId);
           if (post) await generateAiRepliesForPost(post, "시간이 지나 추가 댓글이 달림", true);
@@ -1355,7 +1472,6 @@ ${triggerContext ? `방금 발생한 상황: ${triggerContext}` : "이 글에 �
         const added = Array.isArray(result.comments) ? result.comments : [];
         added.forEach((c, idx) => {
           let cAuthor = (c.author || "").trim() || `ㅇㅇ(${randomIp()})`;
-          // 코드 레벨 강제 사칭 차단: 글쓴이나 유저 닉네임과 동일하면 강제로 다른 제3자 유동닉으로 치환
           if (
             cAuthor === post.author ||
             cAuthor === state.settings.userNick ||
