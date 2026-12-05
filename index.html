@@ -212,8 +212,8 @@
 
     .tab-btn {
       flex: 1;
-      min-width: 68px;
-      padding: 11px 4px;
+      min-width: 60px;
+      padding: 11px 6px;
       border: none;
       background: transparent;
       color: var(--text-sub);
@@ -372,6 +372,36 @@
       color: var(--text);
     }
 
+    /* 페이지네이션 */
+    .pagination {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      gap: 5px;
+      padding: 14px 10px;
+      flex-wrap: wrap;
+      background: var(--surface);
+    }
+
+    .page-btn {
+      min-width: 30px;
+      height: 30px;
+      padding: 0 8px;
+      border: 1px solid var(--border);
+      border-radius: 5px;
+      background: var(--surface);
+      color: var(--text);
+      font-size: 12.5px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .page-btn.active {
+      background: var(--dc-blue);
+      color: #fff;
+      border-color: var(--dc-blue);
+    }
+
     .detail-header {
       padding: 10px 14px;
       border-bottom: 1px solid var(--border);
@@ -386,6 +416,17 @@
       background: transparent;
       color: var(--text);
       font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .del-btn {
+      border: 1px solid var(--danger);
+      background: transparent;
+      color: var(--danger);
+      padding: 4px 8px;
+      border-radius: 5px;
+      font-size: 11.5px;
       font-weight: 700;
       cursor: pointer;
     }
@@ -500,6 +541,7 @@
       gap: 8px;
       color: var(--text-sub);
       font-size: 11px;
+      align-items: center;
     }
 
     .comment-actions span {
@@ -710,6 +752,15 @@
     .dm-thread {
       padding: 12px 14px;
       border-bottom: 1px solid var(--border);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .dm-thread-body {
+      flex: 1;
+      min-width: 0;
       cursor: pointer;
     }
 
@@ -909,6 +960,7 @@
     })();
 
     const STORAGE_KEY = "dc_ai_sim_main";
+    const POSTS_PER_PAGE = 10;
 
     const DEFAULT_SETTINGS = {
       provider: "openrouter",
@@ -966,6 +1018,7 @@
       notifs: [],
       dms: {},
       activeTab: "전체글",
+      currentPage: 1,
       searchQuery: "",
       view: "list",
       currentPostId: null,
@@ -1209,6 +1262,10 @@
       return blocks[Math.floor(Math.random() * blocks.length)];
     }
 
+    function randInt(min, max) {
+      return Math.floor(Math.random() * (max - min + 1)) + min;
+    }
+
     function showToast(msg) {
       const el = document.getElementById("loadingToast");
       el.textContent = msg;
@@ -1277,6 +1334,29 @@
       state.view = "dmChat";
       setActiveNav("nav-dm");
       if (pushHistory) pushNavState({ view: "dmChat", nick });
+      saveState();
+      render();
+    }
+
+    function deleteDmThread(nick) {
+      if (!confirm(`"${nick}"님과의 쪽지 대화를 삭제할까요?`)) return;
+      delete state.dms[nick];
+      saveState();
+      render();
+    }
+
+    function deletePost(postId) {
+      if (!confirm("이 게시글을 삭제할까요?")) return;
+      state.posts = state.posts.filter((p) => p.id !== postId);
+      saveState();
+      goHome(true);
+    }
+
+    function deleteComment(postId, commentId) {
+      const post = state.posts.find((p) => p.id === postId);
+      if (!post) return;
+      if (!confirm("이 댓글을 삭제할까요?")) return;
+      post.comments = post.comments.filter((c) => c.id !== commentId);
       saveState();
       render();
     }
@@ -1358,7 +1438,6 @@
             });
         }
 
-        // flash 계열을 맨 위로 우선 정렬
         geminiModels.sort((a, b) => {
           const aFlash = a.id.includes("flash") ? 0 : 1;
           const bFlash = b.id.includes("flash") ? 0 : 1;
@@ -1410,6 +1489,7 @@
       state.notifs = [];
       state.dms = {};
       state.nextPostId = 1004;
+      state.currentPage = 1;
       saveState();
       closeModal("settingsModal");
       goHome(true);
@@ -1475,7 +1555,7 @@
       return Array.isArray(post.comments) && post.comments.some((c) => c.isMine);
     }
 
-    /* ================= LLM API 호출 (추론 강제 0 + 잘린 JSON 자동 복구) ================= */
+    /* ================= LLM API 호출 (Mandatory Reasoning 호환 + 자동 폴백) ================= */
     async function callLLM(systemPrompt, userPrompt, maxTokens = 4096) {
       const { provider, apiKey, model } = state.settings;
       if (!apiKey) {
@@ -1493,7 +1573,7 @@
             systemInstruction: { parts: [{ text: systemPrompt }] },
             contents: [{ role: "user", parts: [{ text: userPrompt }] }],
             generationConfig: {
-              temperature: 0.9,
+              temperature: 0.95,
               maxOutputTokens: Math.max(maxTokens, 4096),
               responseMimeType: "application/json",
               thinkingConfig: { thinkingBudget: 0 }
@@ -1508,24 +1588,42 @@
         const text = data.candidates?.[0]?.content?.parts?.[0]?.text || "{}";
         return safeParseJson(text);
       } else {
-        const res = await fetch("https://openrouter.ai/api/v1/chat/completions", {
+        // 1차 시도: minimal reasoning + exclude (추론 필수 모델과 일반 모델 모두 호환)
+        const basePayload = {
+          model,
+          temperature: 0.95,
+          max_tokens: Math.max(maxTokens, 4096),
+          response_format: { type: "json_object" },
+          messages: [
+            { role: "system", content: systemPrompt },
+            { role: "user", content: userPrompt }
+          ]
+        };
+
+        let res = await fetch("https://openrouter.ai/api/v1/chat/completions", {
           method: "POST",
           headers: {
             "Content-Type": "application/json",
             "Authorization": `Bearer ${apiKey}`
           },
           body: JSON.stringify({
-            model,
-            temperature: 0.9,
-            max_tokens: Math.max(maxTokens, 4096),
-            reasoning: { max_tokens: 0, exclude: true },
-            response_format: { type: "json_object" },
-            messages: [
-              { role: "system", content: systemPrompt },
-              { role: "user", content: userPrompt }
-            ]
+            ...basePayload,
+            reasoning: { effort: "minimal", exclude: true }
           })
         });
+
+        // 만약 특정 모델이 reasoning 파라미터 형식 자체를 거부하면 파라미터 없이 즉시 재시도
+        if (!res.ok && res.status === 400) {
+          res = await fetch("https://openrouter.ai/api/v1/chat/completions", {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              "Authorization": `Bearer ${apiKey}`
+            },
+            body: JSON.stringify(basePayload)
+          });
+        }
+
         if (!res.ok) {
           const errText = await res.text();
           throw new Error(`OpenRouter API 오류 (${res.status}): ${errText}`);
@@ -1576,26 +1674,56 @@
       }
     }
 
-    /* ================= AI 액션 1: 갤러리 새로고침 ================= */
+    /* ================= AI 액션 1: 갤러리 새로고침 (완전 랜덤 커뮤니티 리젠) ================= */
     async function refreshGalleryPosts(isAuto = false) {
       if (isBusy) return;
       isBusy = true;
-      showToast(isAuto ? "⏱️ 갤러리 실시간 업데이트 중..." : "갤러리 주민들이 새 글·댓글 올리는 중...");
+      showToast(isAuto ? "⏱️ 갤러리 실시간 업데이트 중..." : "갤러리 새로고침 중...");
       try {
         const normalPosts = state.posts.filter((p) => p.category !== "공지");
-        const recentTitles = normalPosts.slice(0, 5).map((p) => `[${p.category}] ${p.title}`).join("\n");
-        const oldCandidates = normalPosts.slice(0, 6).map((p) => `ID:${p.id} | [${p.category}] "${p.title}" (글쓴이:${p.author})`).join("\n");
-        const userInvolvedPosts = normalPosts.filter(isUserInvolvedPost).slice(0, 4).map((p) => `ID:${p.id} | "${p.title}"`).join("\n");
+        const recentTitles = normalPosts.slice(0, 6).map((p) => `[${p.category}] ${p.title}`).join("\n");
 
-        const sysPrompt = `너는 한국 디시인사이드 마이너 갤러리(${state.settings.galName}) 시뮬레이터다.
+        // 무작위로 섞은 기존 글 샘플 (내 글/남의 글 가리지 않고 랜덤 노출)
+        const shuffledOld = [...normalPosts].sort(() => Math.random() - 0.5).slice(0, 8);
+        const oldCandidates = shuffledOld
+          .map((p) => `ID:${p.id} | [${p.category}] "${p.title}" (글쓴이:${p.author}${p.isUserPost ? ", 유저작성글" : ""}, 댓글:${p.comments.length}개)`)
+          .join("\n");
+
+        // 주사위 굴리기: 매번 다른 패턴의 리젠이 일어나도록 개수와 이벤트 확률을 코드에서 랜덤 결정
+        const newPostCount = isAuto ? randInt(0, 2) : randInt(0, 3);
+        const lateCommentCount = normalPosts.length > 0 ? randInt(1, 4) : 0;
+
+        // 쪽지는 약 12% 확률로만 발생 (유저 관여 글 또는 가끔 스팸/광고 쪽지)
+        const rollDm = Math.random();
+        const userInvolvedPosts = normalPosts.filter(isUserInvolvedPost);
+        let dmDirective = "이번 턴에는 쪽지(lateDm)를 보내지 마라. lateDm은 반드시 null로 출력하라.";
+
+        if (rollDm < 0.10 && userInvolvedPosts.length > 0) {
+          const pick = userInvolvedPosts[Math.floor(Math.random() * userInvolvedPosts.length)];
+          dmDirective = `이번 턴에는 낮은 확률로 비밀 쪽지(lateDm)가 1개 온다! 대상 글 ID:${pick.id} ("${pick.title}"). 공개 댓글로 달기 민망한 사적 질문, 은밀한 거래/정보 공유, 혹은 뒷담화처럼 꼭 쪽지로만 보낼 법한 짧은 메시지만 보내라.`;
+        } else if (rollDm >= 0.10 && rollDm < 0.13) {
+          dmDirective = `이번 턴에는 아주 드문 확률로 커뮤니티 스팸/광고 쪽지(lateDm)가 1개 온다! (예: 이상한 코인/토토 홍보 봇이나 낚시성 사기 쪽지 한 줄, 닉네임은 이상한 유동닉).`;
+        }
+
+        // 내가 답장 안 한 쪽지 중 15% 확률로 재촉 메시지 발생
+        const unansweredDms = Object.entries(state.dms).filter(([_, msgs]) => msgs.length > 0 && msgs[msgs.length - 1].from === "them");
+        let nudgeDirective = "nudgeDm은 null로 출력하라.";
+        if (unansweredDms.length > 0 && Math.random() < 0.15) {
+          const [nNick, nMsgs] = unansweredDms[Math.floor(Math.random() * unansweredDms.length)];
+          const lastMsg = nMsgs[nMsgs.length - 1].text;
+          nudgeDirective = `유저가 답장하지 않고 씹은 기존 쪽지 상대 "${nNick}"(이전 메시지: "${lastMsg}")가 간혹가다 한 번씩 "야 자냐?", "읽씹 뭐임?", "바쁘면 말고 ㅋㅋ" 식으로 짧게 추가 쪽지(nudgeDm)를 보낸다.`;
+        }
+
+        const sysPrompt = `너는 한국 디시인사이드 마이너 갤러리(${state.settings.galName})의 살아있는 커뮤니티 시뮬레이터다.
 분위기: ${state.settings.galVibe}
 
-규칙:
-1. 반드시 순수 JSON만 출력하라. 간결하고 속도감 있게 작성하라.
-2. 유동닉은 "ㅇㅇ(숫자.숫자)", 고닉은 재치 있는 한국 커뮤니티 닉네임을 섞어라.
-3. "질문/정보" 글에는 해당 분야 고인물이 나타나 정확한 현실 꿀팁과 팩트를 반말로 알려주어라.
-4. 기존 글에 댓글을 달 때는 절대 그 글의 작성자(글쓴이)를 사칭하지 마라.
-5. [쪽지(lateDm) 엄격 규칙] 유저가 직접 작성했거나 유저가 댓글을 남긴 글([유저 관여 글 목록])과 관련된 내용일 때만 쪽지를 보낼 수 있다. 남이 쓴 글 때문에 유저에게 쪽지를 보내지 마라. 유저 관여 글이 없으면 lateDm은 반드시 null로 두어라.
+핵심 규칙:
+1. 반드시 순수 JSON만 출력하라.
+2. 기계적으로 똑같은 분량을 채우지 말고, 실제 커뮤니티처럼 어떤 글엔 댓글이 0개고 어떤 글엔 4~5개씩 터지는 등 불규칙하고 자연스럽게 생성하라.
+3. 유동닉은 "ㅇㅇ(숫자.숫자)", 고닉은 한국 커뮤니티스러운 재치 있는 닉네임을 섞어라.
+4. "질문/정보" 글에는 해당 분야 고인물이 나타나 정확한 현실 꿀팁과 팩트를 반말로 알려주어라.
+5. 기존 글에 댓글(lateComments)을 달 때는 절대 그 글의 작성자(글쓴이)를 사칭하지 마라.
+6. 공개 댓글로 충분히 달 수 있는 평범한 반응은 절대 쪽지(lateDm)로 보내지 마라.
 
 출력 JSON 스키마:
 {
@@ -1605,8 +1733,8 @@
       "title": "글 제목",
       "author": "닉네임",
       "isGonik": true/false,
-      "content": "본문 내용 (2~4줄)",
-      "upvotes": 1~30,
+      "content": "본문 내용 (1~5줄 다양하게)",
+      "upvotes": 0~35,
       "comments": [
         { "author": "댓글닉", "isGonik": true/false, "text": "댓글내용", "replyTo": null 또는 "원댓글닉" }
       ]
@@ -1615,27 +1743,27 @@
   "lateComments": [
     {
       "postId": 기존글ID숫자,
-      "author": "뒤늦게댓글단닉",
+      "author": "댓글단닉네임",
       "isGonik": true/false,
-      "text": "댓글내용",
-      "replyTo": null
+      "text": "댓글 또는 대댓글 내용",
+      "replyTo": null 또는 "기존댓글닉네임"
     }
   ],
-  "lateDm": null 또는 { "postId": 유저관여글ID숫자, "author": "쪽지보낸닉", "message": "유저의 글/댓글을 보고 보내는 비밀 쪽지 첫 메시지" }
+  "lateDm": null 또는 { "author": "쪽지보낸닉", "message": "쪽지 내용" },
+  "nudgeDm": null 또는 { "nick": "기존쪽지상대닉", "message": "재촉 메시지" }
 }`;
 
-        const userPrompt = `기존 글 목록:
+        const userPrompt = `기존 게시글 목록:
 ${oldCandidates || "(없음)"}
-
-[유저 관여 글 목록 (lateDm은 오직 여기 포함된 글에 대해서만 가능)]
-${userInvolvedPosts || "(없음 - lateDm은 무조건 null로 출력할 것)"}
 
 중복 피할 최근 제목:
 ${recentTitles}
 
-1) 새 게시글 2개 (각 글당 댓글 2~3개 포함)
-2) 기존 글 목록 중 1개 글에 뒤늦게 달린 댓글 1~2개
-3) 유저 관여 글이 있을 경우에만 35% 확률로 lateDm 1개 생성 (없으면 null)`;
+이번 리젠 지시:
+1) 새 게시글(newPosts) ${newPostCount}개 생성 (각 글당 댓글 개수는 0~4개 사이로 불규칙하게 배정)
+2) 기존 게시글 목록 중 무작위 글들에 뒤늦게 달린 댓글/대댓글(lateComments) 총 ${lateCommentCount}개 생성 (내 글이든 남의 글이든 상관없이 자연스럽게)
+3) ${dmDirective}
+4) ${nudgeDirective}`;
 
         const result = await callLLM(sysPrompt, userPrompt, 4096);
         const newPosts = Array.isArray(result.newPosts) ? result.newPosts : [];
@@ -1654,16 +1782,17 @@ ${recentTitles}
             author: cAuthor,
             isGonik: Boolean(lc.isGonik) && !cAuthor.startsWith("ㅇㅇ("),
             isOp: false,
+            isMine: false,
             text: lc.text || "",
             time: tStr,
             replyTo: lc.replyTo || null
           });
-          target.views += Math.floor(Math.random() * 25) + 5;
+          target.views += randInt(4, 30);
           target.hasNewActivity = true;
 
           if (target.isUserPost || (lc.replyTo && (lc.replyTo === target.author || lc.replyTo === state.settings.userNick))) {
             state.notifs.unshift({
-              message: `💬 [뒤늦은 댓글] ${cAuthor}: "${(lc.text || "").slice(0, 22)}..."`,
+              message: `💬 ${cAuthor}: "${(lc.text || "").slice(0, 24)}..."`,
               postId: target.id,
               postTitle: target.title,
               time: tStr,
@@ -1675,7 +1804,7 @@ ${recentTitles}
         newPosts.reverse().forEach((np) => {
           const pid = state.nextPostId++;
           const postAuthor = np.author || `ㅇㅇ(${randomIp()})`;
-          const upvotes = Number(np.upvotes) || Math.floor(Math.random() * 15);
+          const upvotes = Number(np.upvotes) || randInt(0, 15);
           normals.unshift({
             id: pid,
             category: ["유머/드립", "질문/정보", "썰/고민"].includes(np.category) ? np.category : "유머/드립",
@@ -1683,9 +1812,9 @@ ${recentTitles}
             author: postAuthor,
             isGonik: Boolean(np.isGonik),
             time: tStr,
-            views: Math.floor(Math.random() * 150) + 12,
+            views: randInt(10, 140),
             upvotes,
-            downvotes: Math.floor(Math.random() * 2),
+            downvotes: randInt(0, 2),
             isConcept: upvotes >= 10,
             hasNewActivity: true,
             content: np.content || "",
@@ -1700,29 +1829,45 @@ ${recentTitles}
           });
         });
 
-        const hasAnyUserActivity = normals.some(isUserInvolvedPost);
-        if (hasAnyUserActivity && result.lateDm && result.lateDm.author && result.lateDm.message) {
-          const refPost = normals.find((p) => p.id === Number(result.lateDm.postId));
-          if (!refPost || isUserInvolvedPost(refPost)) {
-            const sender = sanitizeAiAuthor(result.lateDm.author, "");
-            if (!state.dms[sender]) state.dms[sender] = [];
-            state.dms[sender].push({
-              from: "them",
-              text: result.lateDm.message,
-              time: tStr,
-              unread: true
-            });
-            state.notifs.unshift({
-              message: `✉️ ${sender}님이 뒤늦게 비밀 쪽지를 보냈습니다.`,
-              dmNick: sender,
-              postTitle: "1:1 쪽지함",
-              time: tStr,
-              read: false
-            });
-          }
+        // 낮은 확률로 생성된 쪽지 반영
+        if (rollDm < 0.13 && result.lateDm && result.lateDm.author && result.lateDm.message) {
+          const sender = sanitizeAiAuthor(result.lateDm.author, "");
+          if (!state.dms[sender]) state.dms[sender] = [];
+          state.dms[sender].push({
+            from: "them",
+            text: result.lateDm.message,
+            time: tStr,
+            unread: true
+          });
+          state.notifs.unshift({
+            message: `✉️ ${sender}님에게서 쪽지가 도착했습니다.`,
+            dmNick: sender,
+            postTitle: "1:1 쪽지함",
+            time: tStr,
+            read: false
+          });
+        }
+
+        // 읽씹 재촉 쪽지 반영
+        if (result.nudgeDm && result.nudgeDm.nick && result.nudgeDm.message && state.dms[result.nudgeDm.nick]) {
+          const nNick = result.nudgeDm.nick;
+          state.dms[nNick].push({
+            from: "them",
+            text: result.nudgeDm.message,
+            time: tStr,
+            unread: true
+          });
+          state.notifs.unshift({
+            message: `✉️ ${nNick}: "${result.nudgeDm.message.slice(0, 22)}..."`,
+            dmNick: nNick,
+            postTitle: "1:1 쪽지함",
+            time: tStr,
+            read: false
+          });
         }
 
         state.posts = [...notices, ...normals];
+        state.currentPage = 1;
         saveState();
         updateHeaderInfo();
         if (!isAuto && state.view !== "list") goHome(true);
@@ -1735,7 +1880,7 @@ ${recentTitles}
       }
     }
 
-    /* ================= AI 액션 2: 댓글·대댓글 + 다른 글 동시 이벤트 생성 ================= */
+    /* ================= AI 액션 2: 글 상세 반응 + 바깥 갤러리 랜덤 이벤트 ================= */
     async function generateAiRepliesForPost(post, triggerContext = "", isAuto = false) {
       if (isBusy) return;
       isBusy = true;
@@ -1744,10 +1889,11 @@ ${recentTitles}
         const isInfo = post.category === "질문/정보";
         const commentLog = post.comments.slice(-10).map((c) => `${c.author}${c.replyTo ? ` -> @${c.replyTo}` : ""}: ${c.text}`).join("\n");
         const existingCommenters = [...new Set(post.comments.map((c) => c.author).filter((a) => a !== post.author))];
-        const canSendDm = isUserInvolvedPost(post);
+        const canSendDm = isUserInvolvedPost(post) && Math.random() < 0.15;
 
         const otherPosts = state.posts
           .filter((p) => p.category !== "공지" && p.id !== post.id)
+          .sort(() => Math.random() - 0.5)
           .slice(0, 5)
           .map((p) => `ID:${p.id} | [${p.category}] "${p.title}" (작성자:${p.author})`)
           .join("\n");
@@ -1763,13 +1909,13 @@ ${recentTitles}
 2. [대댓글 분산 규칙] 유저 댓글에만 대댓글을 몰빵하지 마라! 기존 댓글 작성자들(${existingCommenters.join(", ") || "다른 주민들"})끼리 서로 대댓글(replyTo)로 논쟁하거나 드립을 받아치는 반응을 절반 이상 섞어라.
 3. ${isInfo
   ? `[질문/정보] 게시글이다. 말투는 커뮤니티 반말·음슴체를 유지하되, 사실 정보·수치·원리·방법은 지어내지 말고 정확한 현실 꿀팁을 제공하라.`
-  : `[${post.category}] 게시글이다. 드립, 공감, 팩폭, 과몰입 훈수가 오가는 생생한 댓글 3~4개를 만들어라.`}
-4. [바깥 갤러리 동시 이벤트]
-   - "otherPostComments": 다른 게시글 목록 중 1개 글에 뒤늦게 달리는 새 댓글 1개
-   - "newGalleryPost": 50% 확률로 갤러리 목록에 새로 올라오는 새 글 1개 (없으면 null)
+  : `[${post.category}] 게시글이다. 드립, 공감, 팩폭, 과몰입 훈수가 오가는 생생한 댓글 ${randInt(2, 4)}개를 만들어라.`}
+4. [바깥 갤러리 랜덤 동시 이벤트]
+   - "otherPostComments": 다른 게시글 목록 중 무작위 글에 달리는 새 댓글 ${randInt(0, 2)}개
+   - "newGalleryPost": ${Math.random() < 0.4 ? "갤러리 목록에 새로 올라오는 새 글 1개" : "null"}
    - "dmInvite": ${canSendDm
-     ? `이 글은 유저가 직접 작성했거나 유저가 댓글을 남긴 글이다. 35% 확률로 유저의 글이나 댓글 내용에 대해 1:1 비밀 쪽지를 보내라 (불필요하면 null).`
-     : `이 글은 남이 쓴 글이고 유저가 참여하지 않았으므로 dmInvite는 반드시 null로 출력하라!`}
+     ? `공개 댓글로 쓰기엔 은밀한 내용(뒷담화, 사적 거래/질문 등)이 필요할 때만 1:1 비밀 쪽지를 1개 보내라. 평범한 반응이면 null로 두어라.`
+     : `dmInvite는 반드시 null로 출력하라!`}
 
 출력 JSON 스키마:
 {
@@ -1788,7 +1934,7 @@ ${recentTitles}
     "content": "본문 2~3줄",
     "firstComment": { "author": "첫댓글닉", "text": "첫댓글내용" }
   },
-  "dmInvite": null 또는 { "author": "쪽지보낸닉", "message": "유저에게 보내는 쪽지 첫 메시지" }
+  "dmInvite": null 또는 { "author": "쪽지보낸닉", "message": "쪽지 첫 메시지" }
 }`;
 
         const userPrompt = `[현재 보고 있는 글]
@@ -1813,7 +1959,7 @@ JSON으로 생성해 줘.`;
 
         const delta = Number(result.upvotesDelta) || 0;
         post.upvotes += delta;
-        post.views += Math.floor(Math.random() * 45) + 10;
+        post.views += randInt(10, 45);
         if (post.upvotes >= 10) post.isConcept = true;
 
         const added = Array.isArray(result.comments) ? result.comments : [];
@@ -1856,12 +2002,12 @@ JSON으로 생성해 줘.`;
             time: tStr,
             replyTo: oc.replyTo || null
           });
-          target.views += Math.floor(Math.random() * 20) + 5;
+          target.views += randInt(5, 25);
           target.hasNewActivity = true;
 
           if (target.isUserPost) {
             state.notifs.unshift({
-              message: `💬 [예전 글 반응] ${oAuthor}: "${(oc.text || "").slice(0, 22)}..."`,
+              message: `💬 [내 글 반응] ${oAuthor}: "${(oc.text || "").slice(0, 22)}..."`,
               postId: target.id,
               postTitle: target.title,
               time: tStr,
@@ -1881,8 +2027,8 @@ JSON으로 생성해 줘.`;
             author: npAuthor,
             isGonik: Boolean(np.isGonik),
             time: tStr,
-            views: Math.floor(Math.random() * 60) + 8,
-            upvotes: Math.floor(Math.random() * 8) + 1,
+            views: randInt(8, 60),
+            upvotes: randInt(1, 8),
             downvotes: 0,
             isConcept: false,
             hasNewActivity: true,
@@ -2018,6 +2164,7 @@ JSON만 출력: { "reply": "답장 텍스트" }`;
       const notices = state.posts.filter((p) => p.category === "공지");
       const normals = state.posts.filter((p) => p.category !== "공지");
       state.posts = [...notices, newPost, ...normals];
+      state.currentPage = 1;
       saveState();
 
       openPostDetail(newPost.id, true);
@@ -2085,15 +2232,22 @@ JSON만 출력: { "reply": "답장 텍스트" }`;
       render();
     }
 
+    function changePage(pageNum) {
+      state.currentPage = pageNum;
+      render();
+      window.scrollTo(0, 0);
+    }
+
     /* ================= 렌더링 ================= */
     function render() {
       const container = document.getElementById("mainView");
 
       if (state.view === "list") {
-        const tabs = ["전체글", "개념글 ★", "유머/드립", "질문/정보", "썰/고민"];
+        const tabs = ["전체글", "개념글 ★", "유머/드립", "질문/정보", "썰/고민", "내 글"];
         const q = state.searchQuery.toLowerCase();
 
         const filtered = state.posts.filter((p) => {
+          if (state.activeTab === "내 글" && !p.isUserPost) return false;
           if (state.activeTab === "개념글 ★" && !p.isConcept) return false;
           if (["유머/드립", "질문/정보", "썰/고민"].includes(state.activeTab) && p.category !== state.activeTab) return false;
           if (q && !p.title.toLowerCase().includes(q) && !p.content.toLowerCase().includes(q) && !p.author.toLowerCase().includes(q)) {
@@ -2101,6 +2255,20 @@ JSON만 출력: { "reply": "답장 텍스트" }`;
           }
           return true;
         });
+
+        const totalPages = Math.max(1, Math.ceil(filtered.length / POSTS_PER_PAGE));
+        if (state.currentPage > totalPages) state.currentPage = totalPages;
+        const startIdx = (state.currentPage - 1) * POSTS_PER_PAGE;
+        const pagedPosts = filtered.slice(startIdx, startIdx + POSTS_PER_PAGE);
+
+        let paginationHtml = "";
+        if (totalPages > 1) {
+          const btns = [];
+          for (let i = 1; i <= totalPages; i++) {
+            btns.push(`<button class="page-btn ${i === state.currentPage ? "active" : ""}" onclick="changePage(${i})">${i}</button>`);
+          }
+          paginationHtml = `<div class="pagination">${btns.join("")}</div>`;
+        }
 
         container.innerHTML = `
           <div class="tabs">
@@ -2115,7 +2283,7 @@ JSON만 출력: { "reply": "답장 텍스트" }`;
           </div>
 
           <div>
-            ${filtered.length === 0 ? `<div class="empty-box">조건에 맞는 게시글이 없습니다.<br/>하단 [새로고침]이나 [글쓰기]를 눌러보세요!</div>` : filtered.map((p) => `
+            ${pagedPosts.length === 0 ? `<div class="empty-box">${state.activeTab === "내 글" ? "아직 작성한 게시글이 없습니다.<br/>하단 [글쓰기]를 눌러 첫 글을 작성해 보세요!" : "조건에 맞는 게시글이 없습니다.<br/>하단 [새로고침]이나 [글쓰기]를 눌러보세요!"}</div>` : pagedPosts.map((p) => `
               <div class="post-item ${p.category === "공지" ? "notice" : ""} ${p.isUserPost ? "mine" : ""}" onclick="openPostDetail(${p.id}, true)">
                 <div class="post-title-row">
                   <span class="cat-badge ${p.category === "공지" ? "notice" : p.category === "질문/정보" ? "info" : ""}">${escapeHtml(p.category)}</span>
@@ -2139,6 +2307,7 @@ JSON만 출력: { "reply": "답장 텍스트" }`;
               </div>
             `).join("")}
           </div>
+          ${paginationHtml}
         `;
       } else if (state.view === "detail") {
         const post = state.posts.find((p) => p.id === state.currentPostId);
@@ -2147,7 +2316,10 @@ JSON만 출력: { "reply": "답장 텍스트" }`;
         container.innerHTML = `
           <div class="detail-header">
             <button class="back-btn" onclick="history.back()">← 목록으로</button>
-            <button class="search-btn" style="padding:5px 10px; font-size:11.5px;" onclick="generateAiRepliesForPost(state.posts.find(p=>p.id===${post.id}))">+ 댓글 더 불러오기</button>
+            <div style="display:flex; gap:6px; align-items:center;">
+              ${post.isUserPost ? `<button class="del-btn" onclick="deletePost(${post.id})">삭제</button>` : ""}
+              <button class="search-btn" style="padding:5px 10px; font-size:11.5px;" onclick="generateAiRepliesForPost(state.posts.find(p=>p.id===${post.id}))">+ 댓글 더 불러오기</button>
+            </div>
           </div>
 
           <div class="detail-body" style="${post.isUserPost ? 'background:var(--mine-bg);' : ''}">
@@ -2192,6 +2364,7 @@ JSON만 출력: { "reply": "답장 텍스트" }`;
                   <div class="comment-actions">
                     <span>${c.time}</span>
                     <span style="font-weight:700; color:var(--dc-accent);" onclick="setReplyTarget('${escapeHtml(c.author)}')">답글</span>
+                    ${isMyComment ? `<span style="font-weight:700; color:var(--danger);" onclick="deleteComment(${post.id}, ${c.id})">삭제</span>` : ""}
                   </div>
                 </div>
                 <div class="comment-text">${c.replyTo ? `<span class="mention">@${escapeHtml(c.replyTo)}</span>` : ""}${escapeHtml(c.text)}</div>
@@ -2211,7 +2384,7 @@ JSON만 출력: { "reply": "답장 텍스트" }`;
               <input type="text" id="commentNick" class="nick-input" value="${escapeHtml(post.isUserPost ? post.author : state.settings.userNick)}" placeholder="닉네임" />
               <span style="font-size:11.5px; color:var(--text-sub); align-self:center;">내 글에선 글쓴이 닉네임 자동 유지</span>
             </div>
-            <textarea id="commentText" class="comment-textarea" placeholder="댓글을 입력하세요 (등록 시 갤러리 전체에 실시간 반응이 일어납니다)"></textarea>
+            <textarea id="commentText" class="comment-textarea" placeholder="댓글을 입력하세요"></textarea>
             <button class="submit-btn" onclick="submitNewComment()">댓글 등록</button>
           </div>
         `;
@@ -2246,19 +2419,22 @@ JSON만 출력: { "reply": "답장 텍스트" }`;
             <span style="font-size:14px; font-weight:800;">✉️ 1:1 비밀 쪽지함</span>
             <button class="back-btn" style="font-size:12px; color:var(--dc-accent);" onclick="goHome(true)">목록으로</button>
           </div>
-          ${nicks.length === 0 ? `<div class="empty-box">주고받은 쪽지가 없습니다.<br/>내가 쓴 글이나 내가 댓글을 남긴 글에서 상대방이 쪽지를 보낼 수 있습니다.</div>` : nicks.map((nick) => {
+          ${nicks.length === 0 ? `<div class="empty-box">주고받은 쪽지가 없습니다.<br/>게시글이나 댓글의 닉네임을 누르면 비밀 쪽지를 보낼 수 있습니다.</div>` : nicks.map((nick) => {
             const list = state.dms[nick];
             const last = list[list.length - 1];
             const hasUnread = list.some((m) => m.unread);
             return `
-              <div class="dm-thread" style="background:${hasUnread ? 'var(--badge-bg)' : 'transparent'};" onclick="openDmChat('${escapeHtml(nick)}', true)">
-                <div style="display:flex; justify-content:space-between; margin-bottom:4px;">
-                  <span style="font-weight:800; font-size:14px;">${escapeHtml(nick)}</span>
-                  <span style="font-size:11px; color:var(--text-sub);">${last ? last.time : ""}</span>
+              <div class="dm-thread" style="background:${hasUnread ? 'var(--badge-bg)' : 'transparent'};">
+                <div class="dm-thread-body" onclick="openDmChat('${escapeHtml(nick)}', true)">
+                  <div style="display:flex; justify-content:space-between; margin-bottom:4px;">
+                    <span style="font-weight:800; font-size:14px;">${escapeHtml(nick)}</span>
+                    <span style="font-size:11px; color:var(--text-sub);">${last ? last.time : ""}</span>
+                  </div>
+                  <div style="font-size:13px; color:var(--text-sub); overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">
+                    ${last ? escapeHtml(last.text) : "대화를 시작해 보세요."}
+                  </div>
                 </div>
-                <div style="font-size:13px; color:var(--text-sub); overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">
-                  ${last ? escapeHtml(last.text) : "대화를 시작해 보세요."}
-                </div>
+                <button class="del-btn" onclick="deleteDmThread('${escapeHtml(nick)}')">삭제</button>
               </div>
             `;
           }).join("")}
@@ -2270,7 +2446,7 @@ JSON만 출력: { "reply": "답장 텍스트" }`;
           <div class="detail-header">
             <button class="back-btn" onclick="history.back()">← 쪽지 목록</button>
             <span style="font-size:14px; font-weight:800;">${escapeHtml(nick)}</span>
-            <span style="width:50px;"></span>
+            <button class="del-btn" onclick="deleteDmThread('${escapeHtml(nick)}'); history.back();">대화삭제</button>
           </div>
 
           <div class="dm-messages" id="dmScrollBox">
@@ -2296,11 +2472,13 @@ JSON만 출력: { "reply": "답장 텍스트" }`;
 
     function selectTab(tab) {
       state.activeTab = tab;
+      state.currentPage = 1;
       render();
     }
 
     function applySearch() {
       state.searchQuery = document.getElementById("searchInput")?.value || "";
+      state.currentPage = 1;
       render();
     }
 
