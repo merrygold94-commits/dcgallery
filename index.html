@@ -3,7 +3,11 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#3b4890" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <title>아무말 마이너 갤러리</title>
+  <link id="pwaManifest" rel="manifest" />
   <style>
     :root {
       --bg: #f3f4f6;
@@ -62,7 +66,6 @@
       position: relative;
     }
 
-    /* 상단 헤더 (모바일 한 줄 정렬 최적화) */
     .header {
       background: var(--dc-blue);
       color: #fff;
@@ -706,7 +709,7 @@
 
   <div class="app-container" id="app">
     <div class="header">
-      <div class="header-left" onclick="goHome()">
+      <div class="header-left" onclick="goHome(true)">
         <div class="header-title">
           <span class="header-title-text" id="galTitleDisplay">아무말 마이너 갤러리</span>
           <span class="header-badge">MG</span>
@@ -732,7 +735,7 @@
     <div id="mainView"></div>
 
     <div class="bottom-nav">
-      <button class="nav-btn active" id="nav-list" onclick="goHome()">
+      <button class="nav-btn active" id="nav-list" onclick="goHome(true)">
         <span class="nav-icon">☰</span>
         <span>목록</span>
       </button>
@@ -740,12 +743,12 @@
         <span class="nav-icon">↻</span>
         <span>새로고침</span>
       </button>
-      <button class="nav-btn" id="nav-dm" onclick="openDmList()">
+      <button class="nav-btn" id="nav-dm" onclick="openDmList(true)">
         <span class="nav-icon">✉️</span>
         <span>쪽지함</span>
         <span class="notif-dot" id="dmBadge" style="display:none; top:4px; right:22%;">0</span>
       </button>
-      <button class="nav-btn" id="nav-write" onclick="openWriteView()">
+      <button class="nav-btn" id="nav-write" onclick="openWriteView(true)">
         <span class="nav-icon">✏️</span>
         <span>글쓰기</span>
       </button>
@@ -829,8 +832,32 @@
   </div>
 
   <script>
+    /* ================= PWA (웹앱 설치) 초기화 ================= */
+    (function setupPwa() {
+      const iconSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 192 192"><rect width="192" height="192" rx="40" fill="#3b4890"/><text x="50%" y="56%" dominant-baseline="middle" text-anchor="middle" font-family="sans-serif" font-weight="900" font-size="88" fill="#ffffff">MG</text></svg>`;
+      const iconUrl = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(iconSvg);
+      const manifestObj = {
+        name: "아무말 마이너 갤러리",
+        short_name: "마이너갤",
+        start_url: location.href.split("#")[0],
+        display: "standalone",
+        background_color: "#3b4890",
+        theme_color: "#3b4890",
+        icons: [
+          { src: iconUrl, sizes: "192x192", type: "image/svg+xml", purpose: "any maskable" },
+          { src: iconUrl, sizes: "512x512", type: "image/svg+xml", purpose: "any maskable" }
+        ]
+      };
+      const manifestBlob = new Blob([JSON.stringify(manifestObj)], { type: "application/manifest+json" });
+      const manifestLink = document.getElementById("pwaManifest");
+      if (manifestLink) manifestLink.href = URL.createObjectURL(manifestBlob);
+
+      if ("serviceWorker" in navigator) {
+        navigator.serviceWorker.register("./sw.js").catch(() => {});
+      }
+    })();
+
     const STORAGE_KEY = "dc_ai_sim_main";
-    const LEGACY_KEYS = ["dc_ai_sim_v2", "dc_ai_sim_v1"];
 
     const DEFAULT_SETTINGS = {
       provider: "openrouter",
@@ -900,11 +927,45 @@
     let autoRunCount = 0;
     let isBusy = false;
 
+    /* ================= 브라우저 뒤로가기(History API) 연동 ================= */
+    function pushNavState(navObj) {
+      try {
+        history.pushState(navObj, "", "");
+      } catch (_) {}
+    }
+
+    window.addEventListener("popstate", (e) => {
+      // 열려 있는 모달이 있으면 먼저 닫기
+      const sModal = document.getElementById("settingsModal");
+      const nModal = document.getElementById("notifModal");
+      if (sModal && sModal.style.display === "flex") {
+        sModal.style.display = "none";
+        return;
+      }
+      if (nModal && nModal.style.display === "flex") {
+        nModal.style.display = "none";
+        return;
+      }
+
+      const nav = e.state;
+      if (!nav || nav.view === "list") {
+        goHome(false);
+      } else if (nav.view === "detail" && nav.postId) {
+        openPostDetail(nav.postId, false);
+      } else if (nav.view === "dmList") {
+        openDmList(false);
+      } else if (nav.view === "dmChat" && nav.nick) {
+        openDmChat(nav.nick, false);
+      } else if (nav.view === "write") {
+        openWriteView(false);
+      } else {
+        goHome(false);
+      }
+    });
+
     function loadState() {
       try {
         let raw = JSON.parse(localStorage.getItem(STORAGE_KEY) || "null");
-
-        // 기존 v2 / v1 데이터가 있으면 자동 마이그레이션 및 병합 복구
         const legacyV2 = JSON.parse(localStorage.getItem("dc_ai_sim_v2") || "null");
         const legacyV1 = JSON.parse(localStorage.getItem("dc_ai_sim_v1") || "null");
 
@@ -923,7 +984,6 @@
             state.settings.apiKey = legacyV2?.settings?.apiKey || legacyV1?.settings?.apiKey || "";
           }
 
-          // 게시글 병합 (v1, v2에 있던 사용자 글/생성 글 모두 살림)
           const mergedMap = new Map();
           const addPosts = (arr) => {
             if (!Array.isArray(arr)) return;
@@ -956,6 +1016,9 @@
       }
       updateHeaderInfo();
       updateBadges();
+      try {
+        history.replaceState({ view: "list" }, "", "");
+      } catch (_) {}
     }
 
     function saveState() {
@@ -1004,7 +1067,7 @@
           saveState();
           updateHeaderInfo();
           closeModal("settingsModal");
-          goHome();
+          goHome(true);
           alert("백업 데이터를 성공적으로 불러왔습니다!");
         } catch (_) {
           alert("올바른 백업 JSON 파일이 아닙니다.");
@@ -1113,45 +1176,49 @@
       document.getElementById(id)?.classList.add("active");
     }
 
-    function goHome() {
+    function goHome(pushHistory = true) {
       state.view = "list";
       state.currentPostId = null;
       state.replyTarget = null;
       setActiveNav("nav-list");
+      if (pushHistory) pushNavState({ view: "list" });
       render();
     }
 
     function openHotPost() {
       const pid = Number(document.getElementById("hotBannerText").dataset.postId);
-      if (pid) openPostDetail(pid);
+      if (pid) openPostDetail(pid, true);
     }
 
-    function openPostDetail(postId) {
+    function openPostDetail(postId, pushHistory = true) {
       const post = state.posts.find((p) => p.id === postId);
       if (!post) return;
       post.views += 1;
       state.view = "detail";
       state.currentPostId = postId;
       state.replyTarget = null;
+      if (pushHistory) pushNavState({ view: "detail", postId });
       saveState();
       render();
       window.scrollTo(0, 0);
     }
 
-    function openWriteView() {
+    function openWriteView(pushHistory = true) {
       state.view = "write";
       setActiveNav("nav-write");
+      if (pushHistory) pushNavState({ view: "write" });
       render();
       window.scrollTo(0, 0);
     }
 
-    function openDmList() {
+    function openDmList(pushHistory = true) {
       state.view = "dmList";
       setActiveNav("nav-dm");
+      if (pushHistory) pushNavState({ view: "dmList" });
       render();
     }
 
-    function openDmChat(nick) {
+    function openDmChat(nick, pushHistory = true) {
       if (!nick || nick === state.settings.userNick) return;
       if (!state.dms[nick]) {
         state.dms[nick] = [];
@@ -1160,6 +1227,7 @@
       state.currentDmNick = nick;
       state.view = "dmChat";
       setActiveNav("nav-dm");
+      if (pushHistory) pushNavState({ view: "dmChat", nick });
       saveState();
       render();
     }
@@ -1225,7 +1293,7 @@
       state.nextPostId = 1004;
       saveState();
       closeModal("settingsModal");
-      goHome();
+      goHome(true);
     }
 
     function renderNotifList() {
@@ -1249,9 +1317,9 @@
       saveState();
       closeModal("notifModal");
       if (n.dmNick) {
-        openDmChat(n.dmNick);
+        openDmChat(n.dmNick, true);
       } else if (n.postId) {
-        openPostDetail(n.postId);
+        openPostDetail(n.postId, true);
       }
     }
 
@@ -1408,7 +1476,7 @@ ${recentTitles}
         state.posts = [...notices, ...normals];
         saveState();
         updateHeaderInfo();
-        if (!isAuto && state.view !== "list") goHome();
+        if (!isAuto && state.view !== "list") goHome(true);
         else render();
       } catch (e) {
         if (!isAuto && e.message !== "NO_API_KEY") alert(e.message);
@@ -1418,7 +1486,7 @@ ${recentTitles}
       }
     }
 
-    /* ================= AI 액션 2: 댓글·대댓글 생성 (사칭 100% 차단) ================= */
+    /* ================= AI 액션 2: 댓글·대댓글 생성 ================= */
     async function generateAiRepliesForPost(post, triggerContext = "", isAuto = false) {
       if (isBusy) return;
       isBusy = true;
@@ -1605,7 +1673,7 @@ JSON만 출력: { "reply": "답장 텍스트" }`;
       state.posts = [...notices, newPost, ...normals];
       saveState();
 
-      openPostDetail(newPost.id);
+      openPostDetail(newPost.id, true);
       await generateAiRepliesForPost(newPost, "유저가 방금 새 글을 등록함");
     }
 
@@ -1694,7 +1762,7 @@ JSON만 출력: { "reply": "답장 텍스트" }`;
 
           <div>
             ${filtered.length === 0 ? `<div class="empty-box">조건에 맞는 게시글이 없습니다.<br/>하단 [새로고침]이나 [글쓰기]를 눌러보세요!</div>` : filtered.map((p) => `
-              <div class="post-item ${p.category === "공지" ? "notice" : ""}" onclick="openPostDetail(${p.id})">
+              <div class="post-item ${p.category === "공지" ? "notice" : ""}" onclick="openPostDetail(${p.id}, true)">
                 <div class="post-title-row">
                   <span class="cat-badge ${p.category === "공지" ? "notice" : p.category === "질문/정보" ? "info" : ""}">${escapeHtml(p.category)}</span>
                   ${p.isConcept && p.category !== "공지" ? `<span class="star-icon">★</span>` : ""}
@@ -1718,11 +1786,11 @@ JSON만 출력: { "reply": "답장 텍스트" }`;
         `;
       } else if (state.view === "detail") {
         const post = state.posts.find((p) => p.id === state.currentPostId);
-        if (!post) return goHome();
+        if (!post) return goHome(false);
 
         container.innerHTML = `
           <div class="detail-header">
-            <button class="back-btn" onclick="goHome()">← 목록으로</button>
+            <button class="back-btn" onclick="history.back()">← 목록으로</button>
             <button class="search-btn" style="padding:5px 10px; font-size:11.5px;" onclick="generateAiRepliesForPost(state.posts.find(p=>p.id===${post.id}))">+ 댓글 더 불러오기</button>
           </div>
 
@@ -1733,7 +1801,7 @@ JSON만 출력: { "reply": "답장 텍스트" }`;
             </div>
             <div class="detail-title">${escapeHtml(post.title)}</div>
             <div class="post-meta">
-              <span class="${post.isGonik ? "author-gonik" : ""}" style="cursor:pointer;" onclick="openDmChat('${escapeHtml(post.author)}')">${escapeHtml(post.author)} ✉️</span>
+              <span class="${post.isGonik ? "author-gonik" : ""}" style="cursor:pointer;" onclick="openDmChat('${escapeHtml(post.author)}', true)">${escapeHtml(post.author)} ✉️</span>
               <span>·</span>
               <span>${post.time}</span>
               <span>·</span>
@@ -1758,7 +1826,7 @@ JSON만 출력: { "reply": "답장 텍스트" }`;
               <div class="comment-item ${c.replyTo ? "reply" : ""}">
                 <div class="comment-top">
                   <div>
-                    <span class="comment-author" onclick="openDmChat('${escapeHtml(c.author)}')">${escapeHtml(c.author)}</span>
+                    <span class="comment-author" onclick="openDmChat('${escapeHtml(c.author)}', true)">${escapeHtml(c.author)}</span>
                     ${c.isOp || c.author === post.author ? `<span class="op-badge">글쓴이</span>` : ""}
                   </div>
                   <div class="comment-actions">
@@ -1789,7 +1857,7 @@ JSON만 출력: { "reply": "답장 텍스트" }`;
       } else if (state.view === "write") {
         container.innerHTML = `
           <div class="detail-header">
-            <button class="back-btn" onclick="goHome()">← 취소</button>
+            <button class="back-btn" onclick="history.back()">← 취소</button>
             <span style="font-size:14px; font-weight:800;">새 게시글 작성</span>
             <span style="width:40px;"></span>
           </div>
@@ -1815,14 +1883,14 @@ JSON만 출력: { "reply": "답장 텍스트" }`;
         container.innerHTML = `
           <div class="detail-header">
             <span style="font-size:14px; font-weight:800;">✉️ 1:1 비밀 쪽지함</span>
-            <button class="back-btn" style="font-size:12px; color:var(--dc-accent);" onclick="goHome()">목록으로</button>
+            <button class="back-btn" style="font-size:12px; color:var(--dc-accent);" onclick="goHome(true)">목록으로</button>
           </div>
           ${nicks.length === 0 ? `<div class="empty-box">주고받은 쪽지가 없습니다.<br/>게시글이나 댓글의 닉네임을 누르면 비밀 쪽지를 보낼 수 있습니다.</div>` : nicks.map((nick) => {
             const list = state.dms[nick];
             const last = list[list.length - 1];
             const hasUnread = list.some((m) => m.unread);
             return `
-              <div class="dm-thread" style="background:${hasUnread ? 'var(--badge-bg)' : 'transparent'};" onclick="openDmChat('${escapeHtml(nick)}')">
+              <div class="dm-thread" style="background:${hasUnread ? 'var(--badge-bg)' : 'transparent'};" onclick="openDmChat('${escapeHtml(nick)}', true)">
                 <div style="display:flex; justify-content:space-between; margin-bottom:4px;">
                   <span style="font-weight:800; font-size:14px;">${escapeHtml(nick)}</span>
                   <span style="font-size:11px; color:var(--text-sub);">${last ? last.time : ""}</span>
@@ -1839,7 +1907,7 @@ JSON만 출력: { "reply": "답장 텍스트" }`;
         const msgs = state.dms[nick] || [];
         container.innerHTML = `
           <div class="detail-header">
-            <button class="back-btn" onclick="openDmList()">← 쪽지 목록</button>
+            <button class="back-btn" onclick="history.back()">← 쪽지 목록</button>
             <span style="font-size:14px; font-weight:800;">${escapeHtml(nick)}</span>
             <span style="width:50px;"></span>
           </div>
