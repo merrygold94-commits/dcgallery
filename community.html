@@ -1,0 +1,1712 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>아무말 마이너 갤러리</title>
+  <style>
+    :root {
+      --bg: #f3f4f6;
+      --surface: #ffffff;
+      --surface-sub: #f8f9fa;
+      --border: #e5e7eb;
+      --text: #111827;
+      --text-sub: #6b7280;
+      --dc-blue: #3b4890;
+      --dc-blue-dark: #29367c;
+      --dc-accent: #4b5cc4;
+      --star-gold: #f59e0b;
+      --danger: #ef4444;
+      --badge-bg: #eef2ff;
+      --badge-text: #3b4890;
+      --reply-bg: #f9fafb;
+    }
+
+    body.dark {
+      --bg: #0f1115;
+      --surface: #181b21;
+      --surface-sub: #1f232b;
+      --border: #2c313c;
+      --text: #f3f4f6;
+      --text-sub: #9ca3af;
+      --dc-blue: #4f62c0;
+      --dc-blue-dark: #3b4890;
+      --dc-accent: #687ae0;
+      --badge-bg: #252b3d;
+      --badge-text: #a5b4fc;
+      --reply-bg: #14171d;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.45;
+      padding-bottom: 68px;
+    }
+
+    .app-container {
+      max-width: 540px;
+      margin: 0 auto;
+      min-height: 100vh;
+      background: var(--surface);
+      border-left: 1px solid var(--border);
+      border-right: 1px solid var(--border);
+      position: relative;
+    }
+
+    /* 상단 헤더 */
+    .header {
+      background: var(--dc-blue);
+      color: #fff;
+      padding: 12px 14px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      position: sticky;
+      top: 0;
+      z-index: 30;
+    }
+
+    .header-title {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      font-size: 16px;
+      font-weight: 800;
+      letter-spacing: -0.3px;
+      cursor: pointer;
+    }
+
+    .header-badge {
+      font-size: 10px;
+      background: rgba(255, 255, 255, 0.2);
+      padding: 2px 6px;
+      border-radius: 4px;
+      font-weight: 700;
+    }
+
+    .header-sub {
+      font-size: 11px;
+      color: rgba(255, 255, 255, 0.8);
+      margin-top: 2px;
+    }
+
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .icon-btn {
+      background: rgba(255, 255, 255, 0.14);
+      border: none;
+      color: #fff;
+      padding: 6px 9px;
+      border-radius: 6px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      position: relative;
+    }
+
+    .notif-dot {
+      position: absolute;
+      top: -3px;
+      right: -3px;
+      background: var(--danger);
+      color: #fff;
+      font-size: 10px;
+      font-weight: 700;
+      min-width: 16px;
+      height: 16px;
+      border-radius: 999px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 0 4px;
+    }
+
+    /* 실시간 떡밥 배너 */
+    .hot-banner {
+      background: var(--surface-sub);
+      border-bottom: 1px solid var(--border);
+      padding: 8px 14px;
+      font-size: 12.5px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      cursor: pointer;
+      overflow: hidden;
+      white-space: nowrap;
+    }
+
+    .hot-tag {
+      background: var(--danger);
+      color: #fff;
+      font-size: 10px;
+      font-weight: 800;
+      padding: 2px 5px;
+      border-radius: 3px;
+      flex-shrink: 0;
+    }
+
+    .hot-text {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      font-weight: 600;
+    }
+
+    /* 탭 바 */
+    .tabs {
+      display: flex;
+      border-bottom: 1px solid var(--border);
+      background: var(--surface);
+      overflow-x: auto;
+      scrollbar-width: none;
+    }
+
+    .tabs::-webkit-scrollbar { display: none; }
+
+    .tab-btn {
+      flex: 1;
+      min-width: 72px;
+      padding: 11px 6px;
+      border: none;
+      background: transparent;
+      color: var(--text-sub);
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      border-bottom: 2.5px solid transparent;
+      white-space: nowrap;
+    }
+
+    .tab-btn.active {
+      color: var(--dc-accent);
+      border-bottom-color: var(--dc-accent);
+    }
+
+    /* 검색바 */
+    .search-bar {
+      padding: 8px 12px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      gap: 6px;
+      background: var(--surface-sub);
+    }
+
+    .search-input {
+      flex: 1;
+      padding: 7px 10px;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      background: var(--surface);
+      color: var(--text);
+      font-size: 13px;
+      outline: none;
+    }
+
+    .search-btn {
+      padding: 7px 12px;
+      border: none;
+      border-radius: 6px;
+      background: var(--dc-blue);
+      color: #fff;
+      font-size: 12.5px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    /* 게시글 목록 */
+    .post-item {
+      padding: 11px 14px;
+      border-bottom: 1px solid var(--border);
+      cursor: pointer;
+      transition: background 0.12s;
+    }
+
+    .post-item:active {
+      background: var(--surface-sub);
+    }
+
+    .post-item.notice {
+      background: var(--surface-sub);
+    }
+
+    .post-title-row {
+      display: flex;
+      align-items: flex-start;
+      gap: 6px;
+      margin-bottom: 5px;
+    }
+
+    .cat-badge {
+      font-size: 11px;
+      font-weight: 700;
+      padding: 1px 5px;
+      border-radius: 3px;
+      background: var(--badge-bg);
+      color: var(--badge-text);
+      flex-shrink: 0;
+      margin-top: 1px;
+    }
+
+    .cat-badge.notice {
+      background: var(--dc-blue);
+      color: #fff;
+    }
+
+    .cat-badge.info {
+      background: #dcfce7;
+      color: #15803d;
+    }
+
+    body.dark .cat-badge.info {
+      background: #14532d;
+      color: #86efac;
+    }
+
+    .star-icon {
+      color: var(--star-gold);
+      font-size: 13px;
+      flex-shrink: 0;
+    }
+
+    .post-title {
+      font-size: 14.5px;
+      font-weight: 600;
+      color: var(--text);
+      word-break: break-word;
+    }
+
+    .comment-count {
+      color: var(--dc-accent);
+      font-weight: 800;
+      font-size: 13px;
+      margin-left: 4px;
+    }
+
+    .post-meta {
+      font-size: 11.5px;
+      color: var(--text-sub);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .author-gonik {
+      font-weight: 700;
+      color: var(--text);
+    }
+
+    /* 상세 보기 */
+    .detail-header {
+      padding: 10px 14px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      background: var(--surface-sub);
+    }
+
+    .back-btn {
+      border: none;
+      background: transparent;
+      color: var(--text);
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .detail-body {
+      padding: 16px 14px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .detail-title {
+      font-size: 17px;
+      font-weight: 800;
+      margin: 6px 0 8px;
+      line-height: 1.35;
+    }
+
+    .detail-content {
+      font-size: 14.5px;
+      line-height: 1.65;
+      margin: 16px 0 22px;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+
+    .vote-box {
+      display: flex;
+      justify-content: center;
+      gap: 12px;
+      margin-top: 10px;
+    }
+
+    .vote-btn {
+      padding: 9px 18px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .vote-btn.up {
+      border-color: var(--dc-accent);
+      color: var(--dc-accent);
+    }
+
+    /* 댓글 영역 */
+    .comments-header {
+      padding: 10px 14px;
+      background: var(--surface-sub);
+      border-bottom: 1px solid var(--border);
+      font-size: 13px;
+      font-weight: 800;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .comment-item {
+      padding: 11px 14px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .comment-item.reply {
+      padding-left: 28px;
+      background: var(--reply-bg);
+    }
+
+    .comment-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 4px;
+      font-size: 12px;
+    }
+
+    .comment-author {
+      font-weight: 700;
+      cursor: pointer;
+      color: var(--text);
+    }
+
+    .op-badge {
+      font-size: 10px;
+      background: var(--dc-blue);
+      color: #fff;
+      padding: 1px 4px;
+      border-radius: 3px;
+      margin-left: 4px;
+    }
+
+    .comment-actions {
+      display: flex;
+      gap: 8px;
+      color: var(--text-sub);
+      font-size: 11px;
+    }
+
+    .comment-actions span {
+      cursor: pointer;
+    }
+
+    .comment-text {
+      font-size: 13.5px;
+      line-height: 1.5;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+
+    .mention {
+      color: var(--dc-accent);
+      font-weight: 700;
+      margin-right: 4px;
+    }
+
+    /* 댓글 입력창 */
+    .comment-form {
+      padding: 12px 14px;
+      background: var(--surface-sub);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .reply-indicator {
+      font-size: 12px;
+      color: var(--dc-accent);
+      font-weight: 700;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .nick-row {
+      display: flex;
+      gap: 6px;
+    }
+
+    .nick-input {
+      width: 120px;
+      padding: 7px 9px;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      background: var(--surface);
+      color: var(--text);
+      font-size: 12.5px;
+    }
+
+    .comment-textarea {
+      width: 100%;
+      min-height: 64px;
+      padding: 9px 10px;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      background: var(--surface);
+      color: var(--text);
+      font-size: 13.5px;
+      resize: vertical;
+      font-family: inherit;
+    }
+
+    .submit-btn {
+      padding: 10px;
+      border: none;
+      border-radius: 7px;
+      background: var(--dc-blue);
+      color: #fff;
+      font-size: 13.5px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    /* 글쓰기 폼 */
+    .write-box {
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .write-row {
+      display: flex;
+      gap: 8px;
+    }
+
+    .write-select, .write-input {
+      padding: 9px 10px;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      background: var(--surface);
+      color: var(--text);
+      font-size: 13.5px;
+    }
+
+    .write-textarea {
+      min-height: 200px;
+      padding: 11px;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      background: var(--surface);
+      color: var(--text);
+      font-size: 14px;
+      line-height: 1.55;
+      font-family: inherit;
+    }
+
+    /* 하단 네비게이션 */
+    .bottom-nav {
+      position: fixed;
+      bottom: 0;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 100%;
+      max-width: 540px;
+      height: 58px;
+      background: var(--surface);
+      border-top: 1px solid var(--border);
+      border-left: 1px solid var(--border);
+      border-right: 1px solid var(--border);
+      display: flex;
+      z-index: 30;
+    }
+
+    .nav-btn {
+      flex: 1;
+      border: none;
+      background: transparent;
+      color: var(--text-sub);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+      position: relative;
+    }
+
+    .nav-btn.active {
+      color: var(--dc-accent);
+    }
+
+    .nav-icon {
+      font-size: 17px;
+    }
+
+    /* 모달 */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.6);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 50;
+    }
+
+    .modal-card {
+      width: 100%;
+      max-width: 440px;
+      background: var(--surface);
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      padding: 16px;
+      max-height: 85vh;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .modal-title {
+      font-size: 15px;
+      font-weight: 800;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .field-label {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--text-sub);
+      margin-bottom: 4px;
+      display: block;
+    }
+
+    .loading-toast {
+      position: fixed;
+      top: 64px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(17, 24, 39, 0.92);
+      color: #fff;
+      padding: 8px 16px;
+      border-radius: 999px;
+      font-size: 12.5px;
+      font-weight: 700;
+      z-index: 60;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25);
+      display: none;
+    }
+
+    /* 쪽지함 */
+    .dm-thread {
+      padding: 12px 14px;
+      border-bottom: 1px solid var(--border);
+      cursor: pointer;
+    }
+
+    .dm-messages {
+      padding: 12px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      min-height: 260px;
+      max-height: 55vh;
+      overflow-y: auto;
+    }
+
+    .dm-bubble {
+      max-width: 80%;
+      padding: 9px 12px;
+      border-radius: 12px;
+      font-size: 13.5px;
+      line-height: 1.45;
+      word-break: break-word;
+    }
+
+    .dm-bubble.them {
+      align-self: flex-start;
+      background: var(--surface-sub);
+      border: 1px solid var(--border);
+    }
+
+    .dm-bubble.me {
+      align-self: flex-end;
+      background: var(--dc-blue);
+      color: #fff;
+    }
+
+    .empty-box {
+      padding: 48px 16px;
+      text-align: center;
+      color: var(--text-sub);
+      font-size: 13.5px;
+    }
+  </style>
+</head>
+<body>
+  <div class="loading-toast" id="loadingToast">갤러리 주민들이 글 쓰는 중...</div>
+
+  <div class="app-container" id="app">
+    <!-- 헤더 -->
+    <div class="header">
+      <div onclick="goHome()">
+        <div class="header-title">
+          <span id="galTitleDisplay">아무말 마이너 갤러리</span>
+          <span class="header-badge">MG</span>
+        </div>
+        <div class="header-sub" id="galSubDisplay">실시간 접속 1,428명 · 개념글 컷 10</div>
+      </div>
+      <div class="header-actions">
+        <button class="icon-btn" onclick="openModal('notifModal')">
+          🔔
+          <span class="notif-dot" id="notifBadge" style="display:none;">0</span>
+        </button>
+        <button class="icon-btn" onclick="toggleDarkMode()">🌙</button>
+        <button class="icon-btn" onclick="openModal('settingsModal')">⚙️ API</button>
+      </div>
+    </div>
+
+    <!-- 실시간 떡밥 -->
+    <div class="hot-banner" onclick="openHotPost()">
+      <span class="hot-tag">실북갤</span>
+      <span class="hot-text" id="hotBannerText">방금 편의점 알바하다가 전애인 마주친 썰 푼다</span>
+    </div>
+
+    <!-- 메인 뷰 영역 -->
+    <div id="mainView"></div>
+
+    <!-- 하단 네비게이션 -->
+    <div class="bottom-nav">
+      <button class="nav-btn active" id="nav-list" onclick="goHome()">
+        <span class="nav-icon">☰</span>
+        <span>목록</span>
+      </button>
+      <button class="nav-btn" id="nav-refresh" onclick="refreshGalleryPosts()">
+        <span class="nav-icon">↻</span>
+        <span>새로고침</span>
+      </button>
+      <button class="nav-btn" id="nav-dm" onclick="openDmList()">
+        <span class="nav-icon">✉️</span>
+        <span>쪽지함</span>
+        <span class="notif-dot" id="dmBadge" style="display:none; top:4px; right:22%;">0</span>
+      </button>
+      <button class="nav-btn" id="nav-write" onclick="openWriteView()">
+        <span class="nav-icon">✏️</span>
+        <span>글쓰기</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- API 설정 모달 -->
+  <div class="modal-backdrop" id="settingsModal" style="display:none;" onclick="closeModalOnBg(event, 'settingsModal')">
+    <div class="modal-card">
+      <div class="modal-title">
+        <span>⚙️ AI 커뮤니티 설정</span>
+        <button class="back-btn" onclick="closeModal('settingsModal')">✕</button>
+      </div>
+
+      <div>
+        <label class="field-label">API 제공자</label>
+        <select id="cfgProvider" class="write-select" style="width:100%;" onchange="onProviderChange()">
+          <option value="openrouter">OpenRouter (추천 · 통합 API)</option>
+          <option value="gemini">Google AI Studio (Gemini 직접 호출)</option>
+        </select>
+      </div>
+
+      <div>
+        <label class="field-label">API Key (브라우저 로컬에만 저장됨)</label>
+        <input type="password" id="cfgApiKey" class="write-input" style="width:100%;" placeholder="sk-or-... 또는 AIza..." />
+      </div>
+
+      <div>
+        <label class="field-label">모델명</label>
+        <input type="text" id="cfgModel" class="write-input" style="width:100%;" placeholder="google/gemini-3-flash-preview" />
+        <div style="font-size:11px; color:var(--text-sub); margin-top:4px;">
+          OpenRouter 예시: <code>google/gemini-3-flash-preview</code>, <code>google/gemini-2.5-flash</code><br/>
+          Google AI Studio 예시: <code>gemini-2.5-flash</code>
+        </div>
+      </div>
+
+      <div>
+        <label class="field-label">갤러리 이름 & 분위기 커스텀</label>
+        <input type="text" id="cfgGalName" class="write-input" style="width:100%; margin-bottom:6px;" value="아무말 마이너 갤러리" />
+        <textarea id="cfgGalVibe" class="comment-textarea" style="min-height:60px;" placeholder="예: 현실 한국 2030 유머/일상/썰 위주. 반말 음슴체 사용."></textarea>
+      </div>
+
+      <div>
+        <label class="field-label">내 기본 닉네임</label>
+        <input type="text" id="cfgUserNick" class="write-input" style="width:100%;" value="ㅇㅇ" />
+      </div>
+
+      <button class="submit-btn" onclick="saveSettings()">설정 저장</button>
+      <button class="vote-btn" style="justify-content:center; color:var(--danger);" onclick="resetAllData()">게시판 데이터 초기화</button>
+    </div>
+  </div>
+
+  <!-- 알림 모달 -->
+  <div class="modal-backdrop" id="notifModal" style="display:none;" onclick="closeModalOnBg(event, 'notifModal')">
+    <div class="modal-card">
+      <div class="modal-title">
+        <span>🔔 내 글·댓글 알림</span>
+        <div>
+          <button class="back-btn" style="font-size:12px; color:var(--dc-accent); margin-right:8px;" onclick="markAllNotifsRead()">모두 읽음</button>
+          <button class="back-btn" onclick="closeModal('notifModal')">✕</button>
+        </div>
+      </div>
+      <div id="notifList"></div>
+    </div>
+  </div>
+
+  <script>
+    const STORAGE_KEY = "dc_ai_sim_v1";
+
+    const DEFAULT_SETTINGS = {
+      provider: "openrouter",
+      apiKey: "",
+      model: "google/gemini-3-flash-preview",
+      galName: "아무말 마이너 갤러리",
+      galVibe: "한국 디시인사이드 특유의 반말·음슴체(~함, ~임, ~냐, ㅋㅋ), 드립, 티키타카가 살아있는 커뮤니티. 유머/썰 탭은 드립과 팩폭 위주, 질문/정보 탭은 각 분야 고인물들이 나타나 실제 정확한 팩트와 현실 꿀팁을 반말로 친절히 알려줌.",
+      userNick: "ㅇㅇ",
+      darkMode: false
+    };
+
+    const INITIAL_POSTS = [
+      {
+        id: 1001,
+        category: "공지",
+        title: "아무말 마이너 갤러리 이용 안내 (질문글 탭 활용법)",
+        author: "파딱",
+        isGonik: true,
+        time: "공지",
+        views: 8412,
+        upvotes: 142,
+        downvotes: 3,
+        isConcept: true,
+        content: "1. 잡담·유머·썰은 자유롭게 올리되 념글 주작 금지\n2. [질문/정보] 탭에 궁금한 거 올리면 분야별 고닉들이 팩트 위주로 답변해 줌\n3. 닉네임 누르면 1:1 비밀 쪽지 보낼 수 있음",
+        comments: [
+          { id: 1, author: "ㅇㅇ(118.235)", isGonik: false, text: "파딱 일하네 ㅋㅋㅋㅋ", time: "12:01", replyTo: null },
+          { id: 2, author: "현직자", isGonik: true, text: "질문탭 퀄리티 꽤 괜찮더라 다들 잘 알려줌", time: "12:05", replyTo: null }
+        ]
+      },
+      {
+        id: 1002,
+        category: "유머/드립",
+        title: "방금 편의점 알바하다가 전애인 마주친 썰 푼다",
+        author: "ㅇㅇ(211.36)",
+        isGonik: false,
+        time: "19:42",
+        views: 1532,
+        upvotes: 34,
+        downvotes: 1,
+        isConcept: true,
+        content: "포스기 앞에서 1+1 삼각김밥 바코드 찍고 있는데 문 열리더니 익숙한 목소리 들림.\n고개 들었더니 1년 전에 잠수이별한 전애인이 숙취해소제 두 병 들고 서있더라 ㅋㅋㅋㅋ\n\n나도 모르게 '봉투 필요하세요?' 기계처럼 말하고 영수증 버려드렸는데 손 덜덜 떨려서 바코드 세 번 찍힘 하...",
+        comments: [
+          { id: 11, author: "ㅇㅇ(39.7)", isGonik: false, text: "거기서 '요즘 많이 힘드신가 봐요 숙취해소제도 두 병이나 사시고' 했어야지 하수네", time: "19:43", replyTo: null },
+          { id: 12, author: "ㅇㅇ(211.36)", isGonik: false, isOp: true, text: "야 그 순간에 그게 입에서 나오냐고 ㅋㅋㅋㅋ 머릿속 하얘졌음", time: "19:44", replyTo: "ㅇㅇ(39.7)" },
+          { id: 13, author: "팩폭기", isGonik: true, text: "잠수이별한 인간이 숙취해소제 두 병 샀으면 옆에 누구 있다는 뜻 아님?", time: "19:46", replyTo: null },
+          { id: 14, author: "ㅇㅇ(106.101)", isGonik: false, text: "와 팩폭기 뼈 부러지는 소리 여기까지 들리네 ㄷㄷ", time: "19:47", replyTo: "팩폭기" }
+        ]
+      },
+      {
+        id: 1003,
+        category: "질문/정보",
+        title: "사회초년생인데 연말정산 월세 세액공제 조건 정확히 뭐임?",
+        author: "ㅇㅇ(223.38)",
+        isGonik: false,
+        time: "19:50",
+        views: 412,
+        upvotes: 12,
+        downvotes: 0,
+        isConcept: true,
+        content: "작년에 원룸 자취 시작했는데 집주인 동의 없어도 신청 된다는 말이 있고 안 된다는 말이 있어서 헷갈림.\n총급여랑 주택 기준이랑 필요한 서류 딱 핵심만 알려줄 고닉 있음?",
+        comments: [
+          { id: 21, author: "세무고인물", isGonik: true, text: "집주인 동의 전혀 필요 없음. 핵심 조건 4개만 체크하셈.\n1) 무주택 세대주(세대원이면 세대주가 안 받았을 때 가능)\n2) 총급여 8천만원 이하 (종합소득 7천만원 이하)\n3) 국민주택규모(85㎡) 이하 또는 기준시가 4억원 이하 주택(오피스텔·고시원 포함)\n4) 임대차계약서 주소지랑 주민등록등본 전입신고 주소지가 100% 일치할 것.\n\n서류는 등본, 임대차계약서 사본, 월세 계좌이체 내역서 3개만 홈택스에 올리면 됨.", time: "19:52", replyTo: null },
+          { id: 22, author: "ㅇㅇ(223.38)", isGonik: false, isOp: true, text: "오 전입신고 10월에 했는데 그럼 10~12월 치만 되는 거임?", time: "19:54", replyTo: "세무고인물" },
+          { id: 23, author: "세무고인물", isGonik: true, text: "ㅇㅇ 정확함. 전입신고 완료된 날짜 이후 납부한 월세분부터 일할/월할 계산해서 공제됨. 만약 집주인 눈치 보이면 퇴사하거나 이사 나간 뒤 5년 안에 경정청구로 한 번에 돌려받아도 됨.", time: "19:55", replyTo: "ㅇㅇ(223.38)" }
+        ]
+      }
+    ];
+
+    let state = {
+      settings: { ...DEFAULT_SETTINGS },
+      posts: [...INITIAL_POSTS],
+      notifs: [],
+      dms: {}, // { nick: [ { from: 'me'|'them', text, time } ] }
+      activeTab: "전체글",
+      searchQuery: "",
+      view: "list", // 'list' | 'detail' | 'write' | 'dmList' | 'dmChat'
+      currentPostId: null,
+      replyTarget: null,
+      currentDmNick: null,
+      nextPostId: 1004
+    };
+
+    function loadState() {
+      try {
+        const raw = JSON.parse(localStorage.getItem(STORAGE_KEY) || "null");
+        if (raw) {
+          state.settings = { ...DEFAULT_SETTINGS, ...(raw.settings || {}) };
+          if (Array.isArray(raw.posts) && raw.posts.length > 0) state.posts = raw.posts;
+          if (Array.isArray(raw.notifs)) state.notifs = raw.notifs;
+          if (raw.dms && typeof raw.dms === "object") state.dms = raw.dms;
+          if (raw.nextPostId) state.nextPostId = raw.nextPostId;
+        }
+      } catch (_) {}
+
+      if (state.settings.darkMode) {
+        document.body.classList.add("dark");
+      }
+      updateHeaderInfo();
+      updateBadges();
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify({
+          settings: state.settings,
+          posts: state.posts,
+          notifs: state.notifs,
+          dms: state.dms,
+          nextPostId: state.nextPostId
+        }));
+      } catch (_) {}
+      updateBadges();
+    }
+
+    function updateHeaderInfo() {
+      document.getElementById("galTitleDisplay").textContent = state.settings.galName;
+      const randOnline = 1100 + Math.floor(Math.random() * 600);
+      document.getElementById("galSubDisplay").textContent = `실시간 접속 ${randOnline.toLocaleString()}명 · 개념글 컷 10`;
+
+      const hotCandidates = state.posts.filter((p) => p.category !== "공지");
+      if (hotCandidates.length > 0) {
+        const topPost = [...hotCandidates].sort((a, b) => (b.upvotes + b.comments.length) - (a.upvotes + a.comments.length))[0];
+        document.getElementById("hotBannerText").textContent = topPost.title;
+        document.getElementById("hotBannerText").dataset.postId = topPost.id;
+      }
+    }
+
+    function updateBadges() {
+      const unreadNotifs = state.notifs.filter((n) => !n.read).length;
+      const nBadge = document.getElementById("notifBadge");
+      if (unreadNotifs > 0) {
+        nBadge.style.display = "flex";
+        nBadge.textContent = unreadNotifs > 99 ? "99+" : unreadNotifs;
+      } else {
+        nBadge.style.display = "none";
+      }
+
+      const unreadDms = Object.values(state.dms).reduce((acc, list) => acc + list.filter((m) => m.unread).length, 0);
+      const dBadge = document.getElementById("dmBadge");
+      if (unreadDms > 0) {
+        dBadge.style.display = "flex";
+        dBadge.textContent = unreadDms;
+      } else {
+        dBadge.style.display = "none";
+      }
+    }
+
+    function nowTimeStr() {
+      const d = new Date();
+      return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
+    }
+
+    function randomIp() {
+      const blocks = ["118.235", "211.36", "39.7", "223.38", "106.101", "175.223", "59.14", "121.134"];
+      return blocks[Math.floor(Math.random() * blocks.length)];
+    }
+
+    function showToast(msg) {
+      const el = document.getElementById("loadingToast");
+      el.textContent = msg;
+      el.style.display = "block";
+    }
+
+    function hideToast() {
+      document.getElementById("loadingToast").style.display = "none";
+    }
+
+    function setActiveNav(id) {
+      document.querySelectorAll(".nav-btn").forEach((b) => b.classList.remove("active"));
+      document.getElementById(id)?.classList.add("active");
+    }
+
+    function goHome() {
+      state.view = "list";
+      state.currentPostId = null;
+      state.replyTarget = null;
+      setActiveNav("nav-list");
+      render();
+    }
+
+    function openHotPost() {
+      const pid = Number(document.getElementById("hotBannerText").dataset.postId);
+      if (pid) openPostDetail(pid);
+    }
+
+    function openPostDetail(postId) {
+      const post = state.posts.find((p) => p.id === postId);
+      if (!post) return;
+      post.views += 1;
+      state.view = "detail";
+      state.currentPostId = postId;
+      state.replyTarget = null;
+      saveState();
+      render();
+      window.scrollTo(0, 0);
+    }
+
+    function openWriteView() {
+      state.view = "write";
+      setActiveNav("nav-write");
+      render();
+      window.scrollTo(0, 0);
+    }
+
+    function openDmList() {
+      state.view = "dmList";
+      setActiveNav("nav-dm");
+      render();
+    }
+
+    function openDmChat(nick) {
+      if (!nick || nick === state.settings.userNick) return;
+      if (!state.dms[nick]) {
+        state.dms[nick] = [];
+      }
+      state.dms[nick].forEach((m) => (m.unread = false));
+      state.currentDmNick = nick;
+      state.view = "dmChat";
+      setActiveNav("nav-dm");
+      saveState();
+      render();
+    }
+
+    function toggleDarkMode() {
+      state.settings.darkMode = !state.settings.darkMode;
+      document.body.classList.toggle("dark", state.settings.darkMode);
+      saveState();
+    }
+
+    function openModal(id) {
+      if (id === "settingsModal") {
+        document.getElementById("cfgProvider").value = state.settings.provider;
+        document.getElementById("cfgApiKey").value = state.settings.apiKey;
+        document.getElementById("cfgModel").value = state.settings.model;
+        document.getElementById("cfgGalName").value = state.settings.galName;
+        document.getElementById("cfgGalVibe").value = state.settings.galVibe;
+        document.getElementById("cfgUserNick").value = state.settings.userNick;
+      } else if (id === "notifModal") {
+        renderNotifList();
+      }
+      document.getElementById(id).style.display = "flex";
+    }
+
+    function closeModal(id) {
+      document.getElementById(id).style.display = "none";
+    }
+
+    function closeModalOnBg(e, id) {
+      if (e.target.id === id) closeModal(id);
+    }
+
+    function onProviderChange() {
+      const p = document.getElementById("cfgProvider").value;
+      const modelInput = document.getElementById("cfgModel");
+      if (p === "gemini") {
+        modelInput.value = "gemini-2.5-flash";
+      } else {
+        modelInput.value = "google/gemini-3-flash-preview";
+      }
+    }
+
+    function saveSettings() {
+      state.settings.provider = document.getElementById("cfgProvider").value;
+      state.settings.apiKey = document.getElementById("cfgApiKey").value.trim();
+      state.settings.model = document.getElementById("cfgModel").value.trim() || "google/gemini-3-flash-preview";
+      state.settings.galName = document.getElementById("cfgGalName").value.trim() || "아무말 마이너 갤러리";
+      state.settings.galVibe = document.getElementById("cfgGalVibe").value.trim() || DEFAULT_SETTINGS.galVibe;
+      state.settings.userNick = document.getElementById("cfgUserNick").value.trim() || "ㅇㅇ";
+      saveState();
+      updateHeaderInfo();
+      closeModal("settingsModal");
+      render();
+    }
+
+    function resetAllData() {
+      if (!confirm("모든 게시글, 댓글, 쪽지 내역을 초기 상태로 되돌릴까요?")) return;
+      state.posts = JSON.parse(JSON.stringify(INITIAL_POSTS));
+      state.notifs = [];
+      state.dms = {};
+      state.nextPostId = 1004;
+      saveState();
+      closeModal("settingsModal");
+      goHome();
+    }
+
+    function renderNotifList() {
+      const box = document.getElementById("notifList");
+      if (state.notifs.length === 0) {
+        box.innerHTML = `<div class="empty-box">아직 도착한 알림이 없습니다.</div>`;
+        return;
+      }
+      box.innerHTML = state.notifs.map((n, idx) => `
+        <div class="post-item" style="background:${n.read ? 'transparent' : 'var(--badge-bg)'};" onclick="onClickNotif(${idx})">
+          <div style="font-size:13px; font-weight:700;">${escapeHtml(n.message)}</div>
+          <div style="font-size:11px; color:var(--text-sub); margin-top:3px;">${n.time} · ${escapeHtml(n.postTitle || "쪽지함")}</div>
+        </div>
+      `).join("");
+    }
+
+    function onClickNotif(idx) {
+      const n = state.notifs[idx];
+      if (!n) return;
+      n.read = true;
+      saveState();
+      closeModal("notifModal");
+      if (n.dmNick) {
+        openDmChat(n.dmNick);
+      } else if (n.postId) {
+        openPostDetail(n.postId);
+      }
+    }
+
+    function markAllNotifsRead() {
+      state.notifs.forEach((n) => (n.read = true));
+      saveState();
+      renderNotifList();
+    }
+
+    function escapeHtml(str) {
+      return String(str || "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    /* ================= LLM API 호출 ================= */
+    async function callLLM(systemPrompt, userPrompt) {
+      const { provider, apiKey, model } = state.settings;
+      if (!apiKey) {
+        alert("우측 상단 [⚙️ API] 버튼을 눌러 OpenRouter 또는 Google AI Studio API 키를 먼저 입력해 주세요!");
+        openModal("settingsModal");
+        throw new Error("NO_API_KEY");
+      }
+
+      if (provider === "gemini") {
+        const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
+        const res = await fetch(url, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            systemInstruction: { parts: [{ text: systemPrompt }] },
+            contents: [{ role: "user", parts: [{ text: userPrompt }] }],
+            generationConfig: {
+              temperature: 0.9,
+              responseMimeType: "application/json"
+            }
+          })
+        });
+        if (!res.ok) {
+          const errText = await res.text();
+          throw new Error(`Gemini API 오류 (${res.status}): ${errText}`);
+        }
+        const data = await res.json();
+        const text = data.candidates?.[0]?.content?.parts?.[0]?.text || "{}";
+        return JSON.parse(cleanJsonText(text));
+      } else {
+        const res = await fetch("https://openrouter.ai/api/v1/chat/completions", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "Authorization": `Bearer ${apiKey}`
+          },
+          body: JSON.stringify({
+            model,
+            temperature: 0.9,
+            response_format: { type: "json_object" },
+            messages: [
+              { role: "system", content: systemPrompt },
+              { role: "user", content: userPrompt }
+            ]
+          })
+        });
+        if (!res.ok) {
+          const errText = await res.text();
+          throw new Error(`OpenRouter API 오류 (${res.status}): ${errText}`);
+        }
+        const data = await res.json();
+        const text = data.choices?.[0]?.message?.content || "{}";
+        return JSON.parse(cleanJsonText(text));
+      }
+    }
+
+    function cleanJsonText(raw) {
+      return raw.replace(/^```json\s*/i, "").replace(/^```\s*/i, "").replace(/```\s*$/i, "").trim();
+    }
+
+    /* ================= AI 액션 1: 갤러리 새로고침 (새 글 + 베댓 생성) ================= */
+    async function refreshGalleryPosts() {
+      showToast("갤러리 주민들이 새 글 올리는 중...");
+      try {
+        const recentTitles = state.posts.slice(0, 6).map((p) => `[${p.category}] ${p.title}`).join("\n");
+        const sysPrompt = `너는 한국 디시인사이드 마이너 갤러리 시뮬레이터 엔진이다.
+갤러리명: ${state.settings.galName}
+분위기 설정: ${state.settings.galVibe}
+
+규칙:
+1. 반드시 순수 JSON 객체만 출력하라.
+2. 유동닉은 "ㅇㅇ(숫자.숫자)" 형태(예: ㅇㅇ(118.235)), 고정닉(고닉)은 한국 커뮤니티스러운 재치 있는 닉네임(예: 월급도둑, 세무고인물, 방구석평론가, 팩폭기 등)을 섞어라.
+3. 말투는 실제 디시인사이드 반말·음슴체(~함, ~임, ~냐, ~노/누 금지, ㅋㅋ, ㄹㅇ, ㄷㄷ 등 자연스러운 인터넷 구어체)를 사용하라.
+4. 카테고리는 "유머/드립", "질문/정보", "썰/고민" 중 하나로 배정하라.
+5. "질문/정보" 글의 댓글에는 해당 분야 고인물이 등장해 실제로 유용하고 정확한 현실 팁이나 정보를 반말로 알려주어라.
+6. "유머/드립", "썰/고민" 글의 댓글에는 팩폭러, 드립러, 자기들끼리 대댓글(replyTo에 대상 닉네임 기입)로 싸우거나 티키타카하는 반응을 넣어라.
+
+출력 JSON 스키마:
+{
+  "posts": [
+    {
+      "category": "유머/드립 | 질문/정보 | 썰/고민",
+      "title": "글 제목",
+      "author": "닉네임",
+      "isGonik": true/false,
+      "content": "본문 내용 (2~6줄)",
+      "upvotes": 1~45 사이 정수,
+      "comments": [
+        { "author": "댓글닉네임", "isGonik": true/false, "text": "댓글내용", "replyTo": null 또는 "원댓글닉네임" }
+      ]
+    }
+  ]
+}`;
+
+        const userPrompt = `기존 최근 글 목록(중복 주제 피할 것):
+${recentTitles}
+
+지금 갤러리에서 실시간으로 올라올 법한 흥미로운 새 게시글 4개를 생성해 줘. (유머/드립 2개, 썰/고민 1개, 질문/정보 1개 비율 추천. 각 글마다 댓글+대댓글 3~5개 포함)`;
+
+        const result = await callLLM(sysPrompt, userPrompt);
+        const newPosts = Array.isArray(result.posts) ? result.posts : [];
+        const tStr = nowTimeStr();
+
+        const notices = state.posts.filter((p) => p.category === "공지");
+        const normals = state.posts.filter((p) => p.category !== "공지");
+
+        newPosts.reverse().forEach((np) => {
+          const pid = state.nextPostId++;
+          const upvotes = Number(np.upvotes) || Math.floor(Math.random() * 15);
+          normals.unshift({
+            id: pid,
+            category: ["유머/드립", "질문/정보", "썰/고민"].includes(np.category) ? np.category : "유머/드립",
+            title: np.title || "제목 없음",
+            author: np.author || `ㅇㅇ(${randomIp()})`,
+            isGonik: Boolean(np.isGonik),
+            time: tStr,
+            views: Math.floor(Math.random() * 180) + 15,
+            upvotes,
+            downvotes: Math.floor(Math.random() * 2),
+            isConcept: upvotes >= 10,
+            content: np.content || "",
+            comments: (np.comments || []).map((c, i) => ({
+              id: Date.now() + i + Math.floor(Math.random() * 1000),
+              author: c.author || `ㅇㅇ(${randomIp()})`,
+              isGonik: Boolean(c.isGonik),
+              text: c.text || "",
+              time: tStr,
+              replyTo: c.replyTo || null
+            }))
+          });
+        });
+
+        state.posts = [...notices, ...normals];
+        saveState();
+        updateHeaderInfo();
+        if (state.view !== "list") goHome();
+        else render();
+      } catch (e) {
+        if (e.message !== "NO_API_KEY") alert(e.message);
+      } finally {
+        hideToast();
+      }
+    }
+
+    /* ================= AI 액션 2: 유저 게시글에 AI 댓글·대댓글 + 쪽지 생성 ================= */
+    async function generateAiRepliesForPost(post, triggerContext = "") {
+      showToast("갤러리 주민들이 댓글 다는 중...");
+      try {
+        const isInfo = post.category === "질문/정보";
+        const commentLog = post.comments.map((c) => `${c.author}${c.replyTo ? ` -> @${c.replyTo}` : ""}: ${c.text}`).join("\n");
+
+        const sysPrompt = `너는 한국 디시인사이드 마이너 갤러리(${state.settings.galName})의 AI 주민들이다.
+분위기: ${state.settings.galVibe}
+
+규칙:
+1. 반드시 JSON만 출력하라.
+2. ${isInfo
+  ? `[질문/정보] 게시글이다. 말투는 커뮤니티 반말·음슴체를 유지하되, 사실 정보·수치·원리·방법은 절대 지어내지 말고 정확하고 실용적인 꿀팁과 장단점 비교를 제공하라. 분야 고인물 닉네임(예: 현직자, 컴덕, 세무고인물 등)을 최소 1명 이상 포함하라.`
+  : `[${post.category}] 게시글이다. 실제 커뮤니티처럼 드립, 공감, 팩폭, 과몰입 훈수, 그리고 댓글 작성자들끼리 대댓글(replyTo)로 티키타카하거나 투닥거리는 생생한 반응을 4~6개 만들어라.`}
+3. 글쓴이(OP) 닉네임은 "${post.author}"이다. OP에게 대댓글을 달 때는 replyTo에 "${post.author}"를 넣어라.
+4. 가끔(30% 확률) 특정 댓글 작성자가 비밀 이야기를 하고 싶다며 "dmInvite" 필드에 짧은 1:1 쪽지(DM) 첫 메시지를 함께 보낼 수 있다. 불필요하면 null로 두어라.
+
+출력 JSON 스키마:
+{
+  "upvotesDelta": 0~18 사이 정수,
+  "comments": [
+    { "author": "닉네임", "isGonik": true/false, "text": "댓글 내용", "replyTo": null 또는 "대상닉네임" }
+  ],
+  "dmInvite": null 또는 { "author": "쪽지보낸닉네임", "message": "쪽지 첫 인사 내용" }
+}`;
+
+        const userPrompt = `게시글 카테고리: ${post.category}
+제목: ${post.title}
+작성자: ${post.author}
+본문:
+${post.content}
+
+현재까지 달린 댓글:
+${commentLog || "(아직 없음)"}
+
+${triggerContext ? `방금 발생한 상황: ${triggerContext}` : "이 글에 달릴 새로운 댓글과 대댓글들을 생성해 줘."}`;
+
+        const result = await callLLM(sysPrompt, userPrompt);
+        const tStr = nowTimeStr();
+
+        const delta = Number(result.upvotesDelta) || 0;
+        post.upvotes += delta;
+        post.views += Math.floor(Math.random() * 60) + 12;
+        if (post.upvotes >= 10) post.isConcept = true;
+
+        const added = Array.isArray(result.comments) ? result.comments : [];
+        added.forEach((c, idx) => {
+          post.comments.push({
+            id: Date.now() + idx + Math.floor(Math.random() * 1000),
+            author: c.author || `ㅇㅇ(${randomIp()})`,
+            isGonik: Boolean(c.isGonik),
+            text: c.text || "",
+            time: tStr,
+            replyTo: c.replyTo || null
+          });
+
+          if (post.isUserPost || (c.replyTo && c.replyTo === state.settings.userNick)) {
+            state.notifs.unshift({
+              message: `${c.author}님이 댓글을 남겼습니다: "${(c.text || "").slice(0, 24)}..."`,
+              postId: post.id,
+              postTitle: post.title,
+              time: tStr,
+              read: false
+            });
+          }
+        });
+
+        if (result.dmInvite && result.dmInvite.author && result.dmInvite.message) {
+          const sender = result.dmInvite.author;
+          if (!state.dms[sender]) state.dms[sender] = [];
+          state.dms[sender].push({
+            from: "them",
+            text: result.dmInvite.message,
+            time: tStr,
+            unread: true
+          });
+          state.notifs.unshift({
+            message: `✉️ ${sender}님에게서 비밀 쪽지가 도착했습니다.`,
+            dmNick: sender,
+            postTitle: "1:1 쪽지함",
+            time: tStr,
+            read: false
+          });
+        }
+
+        saveState();
+        render();
+      } catch (e) {
+        if (e.message !== "NO_API_KEY") alert(e.message);
+      } finally {
+        hideToast();
+      }
+    }
+
+    /* ================= AI 액션 3: 1:1 비밀 쪽지 답장 ================= */
+    async function sendDmMessage() {
+      const input = document.getElementById("dmInput");
+      const text = (input?.value || "").trim();
+      const targetNick = state.currentDmNick;
+      if (!text || !targetNick) return;
+
+      const tStr = nowTimeStr();
+      if (!state.dms[targetNick]) state.dms[targetNick] = [];
+      state.dms[targetNick].push({ from: "me", text, time: tStr, unread: false });
+      input.value = "";
+      saveState();
+      render();
+
+      showToast(`${targetNick}님이 쪽지 입력 중...`);
+      try {
+        const history = state.dms[targetNick].slice(-12).map((m) => `${m.from === "me" ? "상대방(유저)" : targetNick}: ${m.text}`).join("\n");
+        const sysPrompt = `너는 디시인사이드 마이너 갤러리(${state.settings.galName})의 유저 "${targetNick}"이다.
+지금 갤러리 1:1 비밀 쪽지(DM)로 대화 중이다.
+공개 게시판 댓글보다 조금 더 솔직하고 은밀한 톤으로, 커뮤니티 반말·구어체를 유지해 자연스럽게 답장하라.
+JSON만 출력: { "reply": "답장 텍스트" }`;
+
+        const res = await callLLM(sysPrompt, `최근 쪽지 내역:\n${history}\n\n"${targetNick}"의 다음 답장을 작성해 줘.`);
+        if (res.reply) {
+          state.dms[targetNick].push({
+            from: "them",
+            text: res.reply,
+            time: nowTimeStr(),
+            unread: state.view !== "dmChat" || state.currentDmNick !== targetNick
+          });
+          saveState();
+          render();
+        }
+      } catch (e) {
+        if (e.message !== "NO_API_KEY") alert(e.message);
+      } finally {
+        hideToast();
+      }
+    }
+
+    /* ================= 유저 글쓰기 / 댓글 등록 ================= */
+    async function submitNewPost() {
+      const category = document.getElementById("writeCategory").value;
+      const nickInput = document.getElementById("writeNick").value.trim() || state.settings.userNick;
+      const title = document.getElementById("writeTitle").value.trim();
+      const content = document.getElementById("writeContent").value.trim();
+
+      if (!title || !content) {
+        alert("제목과 내용을 모두 입력해 주세요.");
+        return;
+      }
+
+      const author = nickInput === "ㅇㅇ" ? `ㅇㅇ(${randomIp()})` : nickInput;
+      const newPost = {
+        id: state.nextPostId++,
+        category,
+        title,
+        author,
+        isGonik: nickInput !== "ㅇㅇ",
+        isUserPost: true,
+        time: nowTimeStr(),
+        views: 1,
+        upvotes: 1,
+        downvotes: 0,
+        isConcept: false,
+        content,
+        comments: []
+      };
+
+      const notices = state.posts.filter((p) => p.category === "공지");
+      const normals = state.posts.filter((p) => p.category !== "공지");
+      state.posts = [...notices, newPost, ...normals];
+      saveState();
+
+      openPostDetail(newPost.id);
+      await generateAiRepliesForPost(newPost, "유저가 방금 새 글을 등록함");
+    }
+
+    async function submitNewComment() {
+      const post = state.posts.find((p) => p.id === state.currentPostId);
+      if (!post) return;
+
+      const nickInput = document.getElementById("commentNick").value.trim() || state.settings.userNick;
+      const text = document.getElementById("commentText").value.trim();
+      if (!text) return;
+
+      const author = nickInput === "ㅇㅇ" ? `ㅇㅇ(${randomIp()})` : nickInput;
+      post.comments.push({
+        id: Date.now(),
+        author,
+        isGonik: nickInput !== "ㅇㅇ",
+        isOp: Boolean(post.isUserPost),
+        text,
+        time: nowTimeStr(),
+        replyTo: state.replyTarget
+      });
+
+      const prevReplyTarget = state.replyTarget;
+      state.replyTarget = null;
+      saveState();
+      render();
+
+      await generateAiRepliesForPost(
+        post,
+        `유저(${author})가 방금 댓글을 남김: "${text}" ${prevReplyTarget ? `(대상: @${prevReplyTarget})` : ""}`
+      );
+    }
+
+    function setReplyTarget(nick) {
+      state.replyTarget = nick;
+      render();
+      document.getElementById("commentText")?.focus();
+    }
+
+    function clearReplyTarget() {
+      state.replyTarget = null;
+      render();
+    }
+
+    function votePost(type) {
+      const post = state.posts.find((p) => p.id === state.currentPostId);
+      if (!post) return;
+      if (type === "up") {
+        post.upvotes += 1;
+        if (post.upvotes >= 10) post.isConcept = true;
+      } else {
+        post.downvotes += 1;
+      }
+      saveState();
+      render();
+    }
+
+    /* ================= 렌더링 ================= */
+    function render() {
+      const container = document.getElementById("mainView");
+
+      if (state.view === "list") {
+        const tabs = ["전체글", "개념글 ★", "유머/드립", "질문/정보", "썰/고민"];
+        const q = state.searchQuery.toLowerCase();
+
+        const filtered = state.posts.filter((p) => {
+          if (state.activeTab === "개념글 ★" && !p.isConcept) return false;
+          if (["유머/드립", "질문/정보", "썰/고민"].includes(state.activeTab) && p.category !== state.activeTab) return false;
+          if (q && !p.title.toLowerCase().includes(q) && !p.content.toLowerCase().includes(q) && !p.author.toLowerCase().includes(q)) {
+            return false;
+          }
+          return true;
+        });
+
+        container.innerHTML = `
+          <div class="tabs">
+            ${tabs.map((t) => `
+              <button class="tab-btn ${state.activeTab === t ? "active" : ""}" onclick="selectTab('${t}')">${t}</button>
+            `).join("")}
+          </div>
+
+          <div class="search-bar">
+            <input type="text" id="searchInput" class="search-input" placeholder="제목·내용·닉네임 검색" value="${escapeHtml(state.searchQuery)}" onkeydown="if(event.key==='Enter') applySearch()" />
+            <button class="search-btn" onclick="applySearch()">검색</button>
+          </div>
+
+          <div>
+            ${filtered.length === 0 ? `<div class="empty-box">조건에 맞는 게시글이 없습니다.<br/>하단 [새로고침]이나 [글쓰기]를 눌러보세요!</div>` : filtered.map((p) => `
+              <div class="post-item ${p.category === "공지" ? "notice" : ""}" onclick="openPostDetail(${p.id})">
+                <div class="post-title-row">
+                  <span class="cat-badge ${p.category === "공지" ? "notice" : p.category === "질문/정보" ? "info" : ""}">${escapeHtml(p.category)}</span>
+                  ${p.isConcept && p.category !== "공지" ? `<span class="star-icon">★</span>` : ""}
+                  <span class="post-title">
+                    ${escapeHtml(p.title)}
+                    ${p.comments.length > 0 ? `<span class="comment-count">[${p.comments.length}]</span>` : ""}
+                  </span>
+                </div>
+                <div class="post-meta">
+                  <span class="${p.isGonik ? "author-gonik" : ""}">${escapeHtml(p.author)}</span>
+                  <span>·</span>
+                  <span>${p.time}</span>
+                  <span>·</span>
+                  <span>조회 ${p.views}</span>
+                  <span>·</span>
+                  <span>추천 ${p.upvotes}</span>
+                </div>
+              </div>
+            `).join("")}
+          </div>
+        `;
+      } else if (state.view === "detail") {
+        const post = state.posts.find((p) => p.id === state.currentPostId);
+        if (!post) return goHome();
+
+        container.innerHTML = `
+          <div class="detail-header">
+            <button class="back-btn" onclick="goHome()">← 목록으로</button>
+            <button class="search-btn" style="padding:5px 10px; font-size:11.5px;" onclick="generateAiRepliesForPost(state.posts.find(p=>p.id===${post.id}))">+ 댓글 더 불러오기</button>
+          </div>
+
+          <div class="detail-body">
+            <div style="display:flex; align-items:center; gap:6px;">
+              <span class="cat-badge ${post.category === "질문/정보" ? "info" : ""}">${escapeHtml(post.category)}</span>
+              ${post.isConcept ? `<span style="font-size:11px; color:var(--star-gold); font-weight:800;">★ 개념글</span>` : ""}
+            </div>
+            <div class="detail-title">${escapeHtml(post.title)}</div>
+            <div class="post-meta">
+              <span class="${post.isGonik ? "author-gonik" : ""}" style="cursor:pointer;" onclick="openDmChat('${escapeHtml(post.author)}')">${escapeHtml(post.author)} ✉️</span>
+              <span>·</span>
+              <span>${post.time}</span>
+              <span>·</span>
+              <span>조회 ${post.views}</span>
+            </div>
+
+            <div class="detail-content">${escapeHtml(post.content)}</div>
+
+            <div class="vote-box">
+              <button class="vote-btn up" onclick="votePost('up')">▲ 개념 추천 <span>${post.upvotes}</span></button>
+              <button class="vote-btn" onclick="votePost('down')">▼ 비추 <span>${post.downvotes}</span></button>
+            </div>
+          </div>
+
+          <div class="comments-header">
+            <span>전체 댓글 [${post.comments.length}]</span>
+            <span style="font-size:11px; color:var(--text-sub); font-weight:500;">닉네임 터치 시 1:1 쪽지</span>
+          </div>
+
+          <div>
+            ${post.comments.map((c) => `
+              <div class="comment-item ${c.replyTo ? "reply" : ""}">
+                <div class="comment-top">
+                  <div>
+                    <span class="comment-author" onclick="openDmChat('${escapeHtml(c.author)}')">${escapeHtml(c.author)}</span>
+                    ${c.isOp || c.author === post.author ? `<span class="op-badge">글쓴이</span>` : ""}
+                  </div>
+                  <div class="comment-actions">
+                    <span>${c.time}</span>
+                    <span style="font-weight:700; color:var(--dc-accent);" onclick="setReplyTarget('${escapeHtml(c.author)}')">답글</span>
+                  </div>
+                </div>
+                <div class="comment-text">${c.replyTo ? `<span class="mention">@${escapeHtml(c.replyTo)}</span>` : ""}${escapeHtml(c.text)}</div>
+              </div>
+            `).join("")}
+          </div>
+
+          <div class="comment-form">
+            ${state.replyTarget ? `
+              <div class="reply-indicator">
+                <span>↳ @${escapeHtml(state.replyTarget)} 님에게 대댓글 작성 중</span>
+                <span style="cursor:pointer;" onclick="clearReplyTarget()">취소 ✕</span>
+              </div>
+            ` : ""}
+            <div class="nick-row">
+              <input type="text" id="commentNick" class="nick-input" value="${escapeHtml(state.settings.userNick)}" placeholder="닉네임" />
+              <span style="font-size:11.5px; color:var(--text-sub); align-self:center;">'ㅇㅇ' 입력 시 유동IP 자동 부여</span>
+            </div>
+            <textarea id="commentText" class="comment-textarea" placeholder="댓글을 입력하세요 (등록 시 AI 주민들이 반응합니다)"></textarea>
+            <button class="submit-btn" onclick="submitNewComment()">댓글 등록</button>
+          </div>
+        `;
+      } else if (state.view === "write") {
+        container.innerHTML = `
+          <div class="detail-header">
+            <button class="back-btn" onclick="goHome()">← 취소</button>
+            <span style="font-size:14px; font-weight:800;">새 게시글 작성</span>
+            <span style="width:40px;"></span>
+          </div>
+
+          <div class="write-box">
+            <div class="write-row">
+              <select id="writeCategory" class="write-select" style="flex:1;">
+                <option value="유머/드립">유머/드립</option>
+                <option value="질문/정보">질문/정보 (고닉 팩트답변)</option>
+                <option value="썰/고민">썰/고민</option>
+              </select>
+              <input type="text" id="writeNick" class="write-input" style="width:120px;" value="${escapeHtml(state.settings.userNick)}" placeholder="닉네임" />
+            </div>
+
+            <input type="text" id="writeTitle" class="write-input" placeholder="제목을 입력하세요" />
+            <textarea id="writeContent" class="write-textarea" placeholder="내용을 입력하세요.&#10;[질문/정보] 탭을 선택하면 분야별 고인물들이 실제 정확한 정보와 꿀팁을 반말로 알려줍니다!"></textarea>
+
+            <button class="submit-btn" onclick="submitNewPost()">등록하기</button>
+          </div>
+        `;
+      } else if (state.view === "dmList") {
+        const nicks = Object.keys(state.dms);
+        container.innerHTML = `
+          <div class="detail-header">
+            <span style="font-size:14px; font-weight:800;">✉️ 1:1 비밀 쪽지함</span>
+            <button class="back-btn" style="font-size:12px; color:var(--dc-accent);" onclick="goHome()">목록으로</button>
+          </div>
+          ${nicks.length === 0 ? `<div class="empty-box">주고받은 쪽지가 없습니다.<br/>게시글이나 댓글의 닉네임을 누르면 비밀 쪽지를 보낼 수 있습니다.</div>` : nicks.map((nick) => {
+            const list = state.dms[nick];
+            const last = list[list.length - 1];
+            const hasUnread = list.some((m) => m.unread);
+            return `
+              <div class="dm-thread" style="background:${hasUnread ? 'var(--badge-bg)' : 'transparent'};" onclick="openDmChat('${escapeHtml(nick)}')">
+                <div style="display:flex; justify-content:space-between; margin-bottom:4px;">
+                  <span style="font-weight:800; font-size:14px;">${escapeHtml(nick)}</span>
+                  <span style="font-size:11px; color:var(--text-sub);">${last ? last.time : ""}</span>
+                </div>
+                <div style="font-size:13px; color:var(--text-sub); overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">
+                  ${last ? escapeHtml(last.text) : "대화를 시작해 보세요."}
+                </div>
+              </div>
+            `;
+          }).join("")}
+        `;
+      } else if (state.view === "dmChat") {
+        const nick = state.currentDmNick;
+        const msgs = state.dms[nick] || [];
+        container.innerHTML = `
+          <div class="detail-header">
+            <button class="back-btn" onclick="openDmList()">← 쪽지 목록</button>
+            <span style="font-size:14px; font-weight:800;">${escapeHtml(nick)}</span>
+            <span style="width:50px;"></span>
+          </div>
+
+          <div class="dm-messages" id="dmScrollBox">
+            ${msgs.length === 0 ? `<div class="empty-box">${escapeHtml(nick)}님에게 첫 비밀 쪽지를 보내보세요.</div>` : msgs.map((m) => `
+              <div class="dm-bubble ${m.from === "me" ? "me" : "them"}">
+                <div>${escapeHtml(m.text)}</div>
+                <div style="font-size:10px; opacity:0.7; margin-top:3px; text-align:${m.from === "me" ? "right" : "left"};">${m.time}</div>
+              </div>
+            `).join("")}
+          </div>
+
+          <div class="comment-form" style="position:sticky; bottom:58px;">
+            <div style="display:flex; gap:6px;">
+              <input type="text" id="dmInput" class="search-input" placeholder="비밀 쪽지 입력..." onkeydown="if(event.key==='Enter') sendDmMessage()" />
+              <button class="search-btn" onclick="sendDmMessage()">전송</button>
+            </div>
+          </div>
+        `;
+        const box = document.getElementById("dmScrollBox");
+        if (box) box.scrollTop = box.scrollHeight;
+      }
+    }
+
+    function selectTab(tab) {
+      state.activeTab = tab;
+      render();
+    }
+
+    function applySearch() {
+      state.searchQuery = document.getElementById("searchInput")?.value || "";
+      render();
+    }
+
+    loadState();
+    render();
+  </script>
+</body>
+</html>
