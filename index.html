@@ -275,7 +275,6 @@
       background: var(--surface-sub);
     }
 
-    /* 내가 쓴 글 파란색 배경 강조 */
     .post-item.mine {
       background: var(--mine-bg);
       border-left: 3.5px solid var(--mine-border);
@@ -459,7 +458,6 @@
       background: var(--reply-bg);
     }
 
-    /* 내가 단 댓글 파란색 배경 강조 (대댓글 포함 우선 적용) */
     .comment-item.mine {
       background: var(--mine-bg);
       border-left: 3.5px solid var(--mine-border);
@@ -827,14 +825,14 @@
       </div>
 
       <div>
-        <label class="field-label">모델명 (속도가 느리면 gemini-2.5-flash 추천)</label>
+        <label class="field-label">모델명 (우측 버튼으로 현재 사용 가능 Gemini 모델 조회)</label>
         <div style="display:flex; gap:6px;">
-          <input type="text" id="cfgModel" class="write-input" style="flex:1;" placeholder="google/gemini-2.5-flash" />
-          <button type="button" class="search-btn" onclick="applyFastModelPreset()">⚡ 초고속 모델</button>
+          <input type="text" id="cfgModel" class="write-input" style="flex:1; min-width:0;" placeholder="모델 ID 입력 또는 불러오기" />
+          <button type="button" id="fetchModelsBtn" class="search-btn" onclick="fetchAvailableGeminiModels()">🔍 모델 불러오기</button>
         </div>
-        <div style="font-size:11px; color:var(--text-sub); margin-top:4px;">
-          OpenRouter 초고속 추천: <code>google/gemini-2.5-flash</code> (1~2초 응답)<br/>
-          Google AI Studio 초고속: <code>gemini-2.5-flash</code>
+        <select id="fetchedModelSelect" class="write-select" style="width:100%; margin-top:6px; display:none;" onchange="onSelectFetchedModel()"></select>
+        <div id="modelFetchStatus" style="font-size:11px; color:var(--text-sub); margin-top:4px;">
+          API 키를 입력한 뒤 [🔍 모델 불러오기]를 누르면 현재 호출 가능한 최신 Gemini 모델 ID 목록이 표시됩니다.
         </div>
       </div>
 
@@ -915,7 +913,7 @@
     const DEFAULT_SETTINGS = {
       provider: "openrouter",
       apiKey: "",
-      model: "google/gemini-2.5-flash",
+      model: "google/gemini-3-flash-preview",
       autoSec: 120,
       galName: "아무말 마이너 갤러리",
       galVibe: "한국 디시인사이드 특유의 반말·음슴체(~함, ~임, ~냐, ㅋㅋ), 드립, 티키타카가 살아있는 커뮤니티. 유머/썰 탭은 드립과 팩폭 위주, 질문/정보 탭은 각 분야 고인물들이 나타나 실제 정확한 팩트와 현실 꿀팁을 반말로 친절히 알려줌.",
@@ -1298,6 +1296,7 @@
         document.getElementById("cfgGalName").value = state.settings.galName;
         document.getElementById("cfgGalVibe").value = state.settings.galVibe;
         document.getElementById("cfgUserNick").value = state.settings.userNick;
+        document.getElementById("fetchedModelSelect").style.display = "none";
       } else if (id === "notifModal") {
         renderNotifList();
       }
@@ -1313,24 +1312,88 @@
     }
 
     function onProviderChange() {
-      const p = document.getElementById("cfgProvider").value;
-      const modelInput = document.getElementById("cfgModel");
-      if (p === "gemini") {
-        modelInput.value = "gemini-2.5-flash";
-      } else {
-        modelInput.value = "google/gemini-2.5-flash";
+      document.getElementById("fetchedModelSelect").style.display = "none";
+      document.getElementById("modelFetchStatus").textContent = "제공자가 변경되었습니다. [🔍 모델 불러오기]를 눌러 최신 목록을 확인하세요.";
+    }
+
+    /* ================= 실시간 사용 가능 Gemini 모델 목록 조회 ================= */
+    async function fetchAvailableGeminiModels() {
+      const provider = document.getElementById("cfgProvider").value;
+      const apiKey = document.getElementById("cfgApiKey").value.trim();
+      const btn = document.getElementById("fetchModelsBtn");
+      const sel = document.getElementById("fetchedModelSelect");
+      const statusEl = document.getElementById("modelFetchStatus");
+
+      btn.disabled = true;
+      btn.textContent = "조회 중...";
+      statusEl.textContent = "서버에서 사용 가능한 Gemini 모델 목록을 가져오는 중...";
+
+      try {
+        let geminiModels = [];
+        if (provider === "openrouter") {
+          const res = await fetch("https://openrouter.ai/api/v1/models", {
+            headers: apiKey ? { "Authorization": `Bearer ${apiKey}` } : {}
+          });
+          if (!res.ok) throw new Error(`모델 목록 조회 실패 (${res.status})`);
+          const data = await res.json();
+          geminiModels = (data.data || [])
+            .filter((m) => m.id && m.id.toLowerCase().includes("gemini"))
+            .map((m) => ({
+              id: m.id,
+              label: `${m.id}${m.name ? ` (${m.name})` : ""}`
+            }));
+        } else {
+          if (!apiKey) {
+            alert("Google AI Studio API 키를 먼저 입력해 주세요!");
+            return;
+          }
+          const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(apiKey)}`);
+          if (!res.ok) throw new Error(`AI Studio 목록 조회 실패 (${res.status})`);
+          const data = await res.json();
+          geminiModels = (data.models || [])
+            .filter((m) => m.name && m.name.toLowerCase().includes("gemini") && (m.supportedGenerationMethods || []).includes("generateContent"))
+            .map((m) => {
+              const cleanId = m.name.replace(/^models\//, "");
+              return { id: cleanId, label: `${cleanId}${m.displayName ? ` (${m.displayName})` : ""}` };
+            });
+        }
+
+        // flash 계열을 맨 위로 우선 정렬
+        geminiModels.sort((a, b) => {
+          const aFlash = a.id.includes("flash") ? 0 : 1;
+          const bFlash = b.id.includes("flash") ? 0 : 1;
+          if (aFlash !== bFlash) return aFlash - bFlash;
+          return b.id.localeCompare(a.id);
+        });
+
+        if (geminiModels.length === 0) {
+          statusEl.textContent = "조회된 Gemini 모델이 없습니다. API 키를 확인해 주세요.";
+          return;
+        }
+
+        sel.innerHTML = `<option value="">-- 사용할 모델 선택 (${geminiModels.length}개 검색됨) --</option>` +
+          geminiModels.map((m) => `<option value="${escapeHtml(m.id)}">${escapeHtml(m.label)}</option>`).join("");
+        sel.style.display = "block";
+        statusEl.textContent = `총 ${geminiModels.length}개의 실제 호출 가능한 Gemini 모델을 찾았습니다. 아래 드롭다운에서 선택하세요!`;
+      } catch (e) {
+        statusEl.textContent = `오류: ${e.message}`;
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "🔍 모델 불러오기";
       }
     }
 
-    function applyFastModelPreset() {
-      const p = document.getElementById("cfgProvider").value;
-      document.getElementById("cfgModel").value = p === "gemini" ? "gemini-2.5-flash" : "google/gemini-2.5-flash";
+    function onSelectFetchedModel() {
+      const val = document.getElementById("fetchedModelSelect").value;
+      if (val) {
+        document.getElementById("cfgModel").value = val;
+      }
     }
 
     function saveSettings() {
       state.settings.provider = document.getElementById("cfgProvider").value;
       state.settings.apiKey = document.getElementById("cfgApiKey").value.trim();
-      state.settings.model = document.getElementById("cfgModel").value.trim() || "google/gemini-2.5-flash";
+      state.settings.model = document.getElementById("cfgModel").value.trim() || "google/gemini-3-flash-preview";
       state.settings.autoSec = Number(document.getElementById("cfgAutoSec").value) || 120;
       state.settings.galName = document.getElementById("cfgGalName").value.trim() || "아무말 마이너 갤러리";
       state.settings.galVibe = document.getElementById("cfgGalVibe").value.trim() || DEFAULT_SETTINGS.galVibe;
@@ -1406,7 +1469,6 @@
       return a;
     }
 
-    /* 유저가 직접 관여한 글(내가 쓴 글 또는 내가 댓글 단 글)인지 판별 */
     function isUserInvolvedPost(post) {
       if (!post) return false;
       if (post.isUserPost) return true;
@@ -1638,7 +1700,6 @@ ${recentTitles}
           });
         });
 
-        // 코드 레벨 검증: 유저가 관여한 글이 있을 때만 쪽지 허용
         const hasAnyUserActivity = normals.some(isUserInvolvedPost);
         if (hasAnyUserActivity && result.lateDm && result.lateDm.author && result.lateDm.message) {
           const refPost = normals.find((p) => p.id === Number(result.lateDm.postId));
@@ -1840,7 +1901,6 @@ JSON으로 생성해 줘.`;
           state.posts = [...notices, newObj, ...normals];
         }
 
-        // 코드 레벨 검증: 유저가 관여한 글(내 글 또는 내가 댓글 단 글)일 때만 쪽지 허용
         if (canSendDm && result.dmInvite && result.dmInvite.author && result.dmInvite.message) {
           const sender = sanitizeAiAuthor(result.dmInvite.author, post.author);
           if (!state.dms[sender]) state.dms[sender] = [];
@@ -1972,7 +2032,6 @@ JSON만 출력: { "reply": "답장 텍스트" }`;
       const text = document.getElementById("commentText").value.trim();
       if (!text) return;
 
-      // 내 글이면 글쓴이 닉네임 유지, 남의 글이면 기존에 내가 쓴 댓글 닉네임이 있으면 유지
       const prevMyComment = post.comments.find((c) => c.isMine);
       const author = post.isUserPost
         ? post.author
