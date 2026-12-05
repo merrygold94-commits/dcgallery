@@ -792,7 +792,7 @@
         <label class="field-label">모델명</label>
         <input type="text" id="cfgModel" class="write-input" style="width:100%;" placeholder="google/gemini-3-flash-preview" />
         <div style="font-size:11px; color:var(--text-sub); margin-top:4px;">
-          OpenRouter: <code>google/gemini-3-flash-preview</code><br/>
+          OpenRouter: <code>google/gemini-3-flash-preview</code> 또는 <code>google/gemini-2.5-flash</code><br/>
           Google AI Studio: <code>gemini-3-flash-preview</code> 또는 <code>gemini-2.5-flash</code>
         </div>
       </div>
@@ -1360,8 +1360,8 @@
       return a;
     }
 
-    /* ================= LLM API 호출 (Thinking OFF 초고속 모드) ================= */
-    async function callLLM(systemPrompt, userPrompt, maxTokens = 1400) {
+    /* ================= LLM API 호출 (추론 강제 0 + 잘린 JSON 자동 복구) ================= */
+    async function callLLM(systemPrompt, userPrompt, maxTokens = 4096) {
       const { provider, apiKey, model } = state.settings;
       if (!apiKey) {
         alert("우측 상단 [⚙️ API] 버튼을 눌러 OpenRouter 또는 Google AI Studio API 키를 먼저 입력해 주세요!");
@@ -1379,7 +1379,7 @@
             contents: [{ role: "user", parts: [{ text: userPrompt }] }],
             generationConfig: {
               temperature: 0.9,
-              maxOutputTokens: maxTokens,
+              maxOutputTokens: Math.max(maxTokens, 4096),
               responseMimeType: "application/json",
               thinkingConfig: { thinkingBudget: 0 }
             }
@@ -1391,7 +1391,7 @@
         }
         const data = await res.json();
         const text = data.candidates?.[0]?.content?.parts?.[0]?.text || "{}";
-        return JSON.parse(cleanJsonText(text));
+        return safeParseJson(text);
       } else {
         const res = await fetch("https://openrouter.ai/api/v1/chat/completions", {
           method: "POST",
@@ -1402,8 +1402,8 @@
           body: JSON.stringify({
             model,
             temperature: 0.9,
-            max_tokens: maxTokens,
-            reasoning: { effort: "none" },
+            max_tokens: Math.max(maxTokens, 4096),
+            reasoning: { max_tokens: 0, exclude: true },
             response_format: { type: "json_object" },
             messages: [
               { role: "system", content: systemPrompt },
@@ -1417,33 +1417,68 @@
         }
         const data = await res.json();
         const text = data.choices?.[0]?.message?.content || "{}";
-        return JSON.parse(cleanJsonText(text));
+        return safeParseJson(text);
       }
     }
 
-    function cleanJsonText(raw) {
-      return raw.replace(/^```json\s*/i, "").replace(/^```\s*/i, "").replace(/```\s*$/i, "").trim();
+    function safeParseJson(raw) {
+      let cleaned = String(raw || "")
+        .replace(/^```json\s*/i, "")
+        .replace(/^```\s*/i, "")
+        .replace(/```\s*$/i, "")
+        .trim();
+
+      try {
+        return JSON.parse(cleaned);
+      } catch (_) {
+        const firstBrace = cleaned.indexOf("{");
+        if (firstBrace !== -1) cleaned = cleaned.slice(firstBrace);
+        cleaned = cleaned.replace(/,\s*$/, "");
+
+        let inString = false;
+        let escape = false;
+        const stack = [];
+        for (let i = 0; i < cleaned.length; i++) {
+          const ch = cleaned[i];
+          if (escape) { escape = false; continue; }
+          if (ch === "\\") { escape = true; continue; }
+          if (ch === '"') { inString = !inString; continue; }
+          if (!inString) {
+            if (ch === "{") stack.push("}");
+            else if (ch === "[") stack.push("]");
+            else if (ch === "}" || ch === "]") stack.pop();
+          }
+        }
+        if (inString) cleaned += '"';
+        cleaned = cleaned.replace(/,\s*$/, "");
+        while (stack.length > 0) cleaned += stack.pop();
+
+        try {
+          return JSON.parse(cleaned);
+        } catch (e2) {
+          return {};
+        }
+      }
     }
 
-    /* ================= AI 액션 1: 갤러리 새로고침 (새 글 + 기존 옛날 글에 뒤늦은 댓글/쪽지) ================= */
+    /* ================= AI 액션 1: 갤러리 새로고침 ================= */
     async function refreshGalleryPosts(isAuto = false) {
       if (isBusy) return;
       isBusy = true;
       showToast(isAuto ? "⏱️ 갤러리 실시간 업데이트 중..." : "갤러리 주민들이 새 글·댓글 올리는 중...");
       try {
         const normalPosts = state.posts.filter((p) => p.category !== "공지");
-        const recentTitles = normalPosts.slice(0, 6).map((p) => `[${p.category}] ${p.title}`).join("\n");
-        const oldCandidates = normalPosts.slice(0, 8).map((p) => `ID:${p.id} | [${p.category}] "${p.title}" (글쓴이:${p.author}, 기존댓글:${p.comments.length}개)`).join("\n");
+        const recentTitles = normalPosts.slice(0, 5).map((p) => `[${p.category}] ${p.title}`).join("\n");
+        const oldCandidates = normalPosts.slice(0, 6).map((p) => `ID:${p.id} | [${p.category}] "${p.title}" (글쓴이:${p.author})`).join("\n");
 
-        const sysPrompt = `너는 한국 디시인사이드 마이너 갤러리(${state.settings.galName}) 시뮬레이터 엔진이다.
-분위기 설정: ${state.settings.galVibe}
+        const sysPrompt = `너는 한국 디시인사이드 마이너 갤러리(${state.settings.galName}) 시뮬레이터다.
+분위기: ${state.settings.galVibe}
 
-핵심 지침:
-1. 반드시 순수 JSON 객체만 출력하라.
-2. 새 게시글(newPosts)뿐만 아니라, 이미 올라와 있던 기존 글(lateComments)에도 뒤늦게 글을 읽은 주민들의 새 댓글이나 비밀 쪽지(lateDm)가 달릴 수 있도록 살아있는 커뮤니티처럼 연출하라.
-3. 유동닉은 "ㅇㅇ(숫자.숫자)", 고닉은 한국 커뮤니티스러운 재치 있는 닉네임을 섞어라.
-4. "질문/정보" 글에는 해당 분야 고인물이 나타나 정확한 현실 꿀팁과 팩트를 반말로 알려주어라.
-5. 기존 글에 댓글을 달 때는 절대 그 글의 작성자(글쓴이)를 사칭하지 마라.
+규칙:
+1. 반드시 순수 JSON만 출력하라. 간결하고 속도감 있게 작성하라.
+2. 유동닉은 "ㅇㅇ(숫자.숫자)", 고닉은 재치 있는 한국 커뮤니티 닉네임을 섞어라.
+3. "질문/정보" 글에는 해당 분야 고인물이 나타나 정확한 현실 꿀팁과 팩트를 반말로 알려주어라.
+4. 기존 글에 댓글을 달 때는 절대 그 글의 작성자(글쓴이)를 사칭하지 마라.
 
 출력 JSON 스키마:
 {
@@ -1453,40 +1488,36 @@
       "title": "글 제목",
       "author": "닉네임",
       "isGonik": true/false,
-      "content": "본문 내용 (2~5줄)",
-      "upvotes": 1~35 사이 정수,
+      "content": "본문 내용 (2~4줄)",
+      "upvotes": 1~30,
       "comments": [
-        { "author": "댓글닉네임", "isGonik": true/false, "text": "댓글내용", "replyTo": null 또는 "원댓글닉네임" }
+        { "author": "댓글닉", "isGonik": true/false, "text": "댓글내용", "replyTo": null 또는 "원댓글닉" }
       ]
     }
   ],
   "lateComments": [
     {
       "postId": 기존글ID숫자,
-      "author": "뒤늦게댓글단닉네임",
+      "author": "뒤늦게댓글단닉",
       "isGonik": true/false,
-      "text": "뒤늦게 글 보고 다는 댓글 내용",
-      "replyTo": null 또는 "기존댓글닉네임"
+      "text": "댓글내용",
+      "replyTo": null
     }
   ],
-  "lateDm": null 또는 {
-    "postId": 관련기존글ID숫자,
-    "author": "쪽지보낸닉네임",
-    "message": "아까 올린 글/댓글 보고 뒤늦게 보내는 비밀 쪽지 첫 메시지"
-  }
+  "lateDm": null 또는 { "author": "쪽지보낸닉", "message": "뒤늦게 보내는 비밀 쪽지 첫 메시지" }
 }`;
 
-        const userPrompt = `기존 게시글 목록:
+        const userPrompt = `기존 글 목록:
 ${oldCandidates || "(없음)"}
 
 중복 피할 최근 제목:
 ${recentTitles}
 
-1) 새 게시글 ${isAuto ? "2개" : "3개"} 생성
-2) 기존 게시글 목록 중 1~2개 글에 뒤늦게 달린 댓글 1~2개 생성
-3) 30% 확률로 유저가 쓴 글이나 댓글을 뒤늦게 보고 말을 걸어오는 비밀 쪽지(lateDm) 1개 생성 (불필요하면 null)`;
+1) 새 게시글 2개 (각 글당 댓글 2~3개 포함)
+2) 기존 글 목록 중 1개 글에 뒤늦게 달린 댓글 1~2개
+3) 35% 확률로 유저의 글/댓글을 뒤늦게 보고 말을 거는 비밀 쪽지(lateDm) 1개 (불필요하면 null)`;
 
-        const result = await callLLM(sysPrompt, userPrompt, 1600);
+        const result = await callLLM(sysPrompt, userPrompt, 4096);
         const newPosts = Array.isArray(result.newPosts) ? result.newPosts : [];
         const lateComments = Array.isArray(result.lateComments) ? result.lateComments : [];
         const tStr = nowTimeStr();
@@ -1494,7 +1525,6 @@ ${recentTitles}
         const notices = state.posts.filter((p) => p.category === "공지");
         const normals = state.posts.filter((p) => p.category !== "공지");
 
-        // 1) 기존 글에 뒤늦은 댓글 반영
         lateComments.forEach((lc, idx) => {
           const target = normals.find((p) => p.id === Number(lc.postId));
           if (!target) return;
@@ -1522,7 +1552,6 @@ ${recentTitles}
           }
         });
 
-        // 2) 새 게시글 추가
         newPosts.reverse().forEach((np) => {
           const pid = state.nextPostId++;
           const postAuthor = np.author || `ㅇㅇ(${randomIp()})`;
@@ -1551,7 +1580,6 @@ ${recentTitles}
           });
         });
 
-        // 3) 뒤늦은 비밀 쪽지 반영
         if (result.lateDm && result.lateDm.author && result.lateDm.message) {
           const sender = sanitizeAiAuthor(result.lateDm.author, "");
           if (!state.dms[sender]) state.dms[sender] = [];
@@ -1590,13 +1618,12 @@ ${recentTitles}
       showToast(isAuto ? "⏱️ 갤러리 실시간 반응 반영 중..." : "갤러리 주민들 반응 중...");
       try {
         const isInfo = post.category === "질문/정보";
-        const commentLog = post.comments.map((c) => `${c.author}${c.replyTo ? ` -> @${c.replyTo}` : ""}: ${c.text}`).join("\n");
+        const commentLog = post.comments.slice(-10).map((c) => `${c.author}${c.replyTo ? ` -> @${c.replyTo}` : ""}: ${c.text}`).join("\n");
         const existingCommenters = [...new Set(post.comments.map((c) => c.author).filter((a) => a !== post.author))];
 
-        // 다른 게시글 목록도 함께 전달하여 바깥 갤러리에서도 동시에 일이 벌어지게 함
         const otherPosts = state.posts
           .filter((p) => p.category !== "공지" && p.id !== post.id)
-          .slice(0, 6)
+          .slice(0, 5)
           .map((p) => `ID:${p.id} | [${p.category}] "${p.title}" (작성자:${p.author})`)
           .join("\n");
 
@@ -1606,36 +1633,35 @@ ${recentTitles}
 절대 금지 규칙:
 - 게시글 작성자 "${post.author}" 또는 유저 닉네임 "${state.settings.userNick}" 명의의 댓글/대댓글은 절대 생성하지 마라! 사칭 절대 금지!
 
-리얼리즘 핵심 규칙:
-1. 반드시 순수 JSON 객체만 출력하라.
-2. [대댓글 분산 규칙] 방금 유저가 댓글을 달았더라도 유저 댓글에만 대댓글을 몰빵하지 마라!
-   - 기존 댓글 작성자들(${existingCommenters.join(", ") || "다른 주민들"})끼리 서로 대댓글(replyTo)로 논쟁하거나 드립을 받아치는 반응을 절반 이상 섞고, 유저 댓글에 대한 반응은 1~2개만 자연스럽게 섞어라.
+리얼리즘 규칙:
+1. 반드시 순수 JSON만 출력하라.
+2. [대댓글 분산 규칙] 유저 댓글에만 대댓글을 몰빵하지 마라! 기존 댓글 작성자들(${existingCommenters.join(", ") || "다른 주민들"})끼리 서로 대댓글(replyTo)로 논쟁하거나 드립을 받아치는 반응을 절반 이상 섞어라.
 3. ${isInfo
-  ? `[질문/정보] 게시글이다. 말투는 커뮤니티 반말·음슴체를 유지하되, 사실 정보·수치·원리·방법은 지어내지 말고 정확한 현실 꿀팁과 장단점을 제공하라.`
-  : `[${post.category}] 게시글이다. 드립, 공감, 팩폭, 과몰입 훈수가 오가는 생생한 댓글 3~5개를 만들어라.`}
-4. [살아있는 갤러리 동시 이벤트] 내가 이 글에서 활동하는 동안, 바깥 갤러리에서도 다른 일들이 동시에 벌어진다!
-   - "otherPostComments": 다른 게시글 목록 중 1개 글에 뒤늦게 달리는 새 댓글 1~2개
-   - "newGalleryPost": 50% 확률로 갤러리 목록에 새로 올라오는 따끈한 새 글 1개 (불필요하면 null)
-   - "dmInvite": 35% 확률로 현재 글이나 예전 글을 본 주민이 말을 걸어오는 1:1 비밀 쪽지 1개 (불필요하면 null)
+  ? `[질문/정보] 게시글이다. 말투는 커뮤니티 반말·음슴체를 유지하되, 사실 정보·수치·원리는 지어내지 말고 정확한 현실 꿀팁을 제공하라.`
+  : `[${post.category}] 게시글이다. 드립, 공감, 팩폭, 과몰입 훈수가 오가는 생생한 댓글 3~4개를 만들어라.`}
+4. [바깥 갤러리 동시 이벤트] 내가 이 글에서 활동하는 동안 바깥에서도 다른 일이 벌어진다:
+   - "otherPostComments": 다른 게시글 목록 중 1개 글에 뒤늦게 달리는 새 댓글 1개
+   - "newGalleryPost": 50% 확률로 갤러리 목록에 새로 올라오는 새 글 1개 (없으면 null)
+   - "dmInvite": 35% 확률로 말을 걸어오는 1:1 비밀 쪽지 1개 (없으면 null)
 
 출력 JSON 스키마:
 {
-  "upvotesDelta": 0~12 사이 정수,
+  "upvotesDelta": 0~10,
   "comments": [
-    { "author": "제3자닉네임", "isGonik": true/false, "text": "댓글 내용", "replyTo": null 또는 "대상닉네임" }
+    { "author": "제3자닉", "isGonik": true/false, "text": "댓글내용", "replyTo": null 또는 "대상닉" }
   ],
   "otherPostComments": [
-    { "postId": 다른글ID숫자, "author": "닉네임", "isGonik": true/false, "text": "다른 글에 달린 댓글", "replyTo": null }
+    { "postId": 다른글ID숫자, "author": "닉네임", "isGonik": true/false, "text": "다른글댓글", "replyTo": null }
   ],
   "newGalleryPost": null 또는 {
     "category": "유머/드립 | 질문/정보 | 썰/고민",
     "title": "새 글 제목",
     "author": "새 글 작성자",
     "isGonik": true/false,
-    "content": "새 글 본문 (2~4줄)",
+    "content": "본문 2~3줄",
     "firstComment": { "author": "첫댓글닉", "text": "첫댓글내용" }
   },
-  "dmInvite": null 또는 { "author": "쪽지보낸닉네임", "message": "쪽지 첫 메시지" }
+  "dmInvite": null 또는 { "author": "쪽지보낸닉", "message": "쪽지 첫 메시지" }
 }`;
 
         const userPrompt = `[현재 보고 있는 글]
@@ -1645,17 +1671,17 @@ ${recentTitles}
 본문:
 ${post.content}
 
-현재까지 달린 댓글:
+최근 댓글:
 ${commentLog || "(아직 없음)"}
 
-방금 발생한 상황: ${triggerContext || "새 반응 요청"}
+상황: ${triggerContext || "새 반응 요청"}
 
-[바깥 갤러리의 다른 글 목록 (동시 이벤트용)]
+[바깥 갤러리의 다른 글 목록]
 ${otherPosts || "(없음)"}
 
-위 규칙에 맞춰 현재 글의 새 댓글들과 바깥 갤러리 동시 이벤트를 JSON으로 생성해 줘.`;
+JSON으로 생성해 줘.`;
 
-        const result = await callLLM(sysPrompt, userPrompt, 1500);
+        const result = await callLLM(sysPrompt, userPrompt, 4096);
         const tStr = nowTimeStr();
 
         const delta = Number(result.upvotesDelta) || 0;
@@ -1663,7 +1689,6 @@ ${otherPosts || "(없음)"}
         post.views += Math.floor(Math.random() * 45) + 10;
         if (post.upvotes >= 10) post.isConcept = true;
 
-        // 1) 현재 글 댓글 반영
         const added = Array.isArray(result.comments) ? result.comments : [];
         added.forEach((c, idx) => {
           const cAuthor = sanitizeAiAuthor(c.author, post.author);
@@ -1688,7 +1713,6 @@ ${otherPosts || "(없음)"}
           }
         });
 
-        // 2) 바깥 다른 게시글에 뒤늦은 댓글 반영
         const otherComments = Array.isArray(result.otherPostComments) ? result.otherPostComments : [];
         otherComments.forEach((oc, idx) => {
           const target = state.posts.find((p) => p.id === Number(oc.postId) && p.id !== post.id);
@@ -1717,7 +1741,6 @@ ${otherPosts || "(없음)"}
           }
         });
 
-        // 3) 바깥 갤러리에 새 글 1개 생성 반영
         if (result.newGalleryPost && result.newGalleryPost.title) {
           const np = result.newGalleryPost;
           const pid = state.nextPostId++;
@@ -1749,7 +1772,6 @@ ${otherPosts || "(없음)"}
           state.posts = [...notices, newObj, ...normals];
         }
 
-        // 4) 비밀 쪽지 반영
         if (result.dmInvite && result.dmInvite.author && result.dmInvite.message) {
           const sender = sanitizeAiAuthor(result.dmInvite.author, post.author);
           if (!state.dms[sender]) state.dms[sender] = [];
@@ -1779,7 +1801,7 @@ ${otherPosts || "(없음)"}
       }
     }
 
-    /* ================= AI 액션 3: 1:1 비밀 쪽지 답장 (게시판 활동 기억 연동) ================= */
+    /* ================= AI 액션 3: 1:1 비밀 쪽지 답장 ================= */
     async function sendDmMessage() {
       const input = document.getElementById("dmInput");
       const text = (input?.value || "").trim();
@@ -1795,13 +1817,12 @@ ${otherPosts || "(없음)"}
 
       showToast(`${targetNick}님이 쪽지 입력 중...`);
       try {
-        const history = state.dms[targetNick].slice(-12).map((m) => `${m.from === "me" ? "상대방(유저)" : targetNick}: ${m.text}`).join("\n");
+        const history = state.dms[targetNick].slice(-10).map((m) => `${m.from === "me" ? "상대방(유저)" : targetNick}: ${m.text}`).join("\n");
 
-        // 해당 닉네임이 게시판에서 남긴 흔적 + 유저가 최근 쓴 글 맥락 추출
         const relatedTraces = [];
         state.posts.forEach((p) => {
           if (p.author === targetNick) {
-            relatedTraces.push(`- ${targetNick}가 쓴 글: [${p.category}] "${p.title}" (${p.content.slice(0, 60)})`);
+            relatedTraces.push(`- ${targetNick}가 쓴 글: [${p.category}] "${p.title}" (${p.content.slice(0, 50)})`);
           }
           p.comments.forEach((c) => {
             if (c.author === targetNick) {
@@ -1811,15 +1832,13 @@ ${otherPosts || "(없음)"}
         });
 
         const sysPrompt = `너는 디시인사이드 마이너 갤러리(${state.settings.galName})의 유저 "${targetNick}"이다.
-지금 갤러리 1:1 비밀 쪽지(DM)로 대화 중이다.
-공개 게시판 댓글보다 조금 더 솔직하고 은밀한 톤으로, 커뮤니티 반말·구어체를 유지해 자연스럽게 답장하라.
-아래 게시판 활동 맥락이 있다면 자연스럽게 기억하고 대화에 녹여내라.
+지금 1:1 비밀 쪽지(DM)로 대화 중이다. 커뮤니티 반말·구어체를 유지해 자연스럽게 답장하라.
 JSON만 출력: { "reply": "답장 텍스트" }`;
 
         const res = await callLLM(
           sysPrompt,
-          `[게시판 활동 맥락]\n${relatedTraces.slice(-5).join("\n") || "(일반 갤러리 주민)"}\n\n[최근 쪽지 내역]\n${history}\n\n"${targetNick}"의 다음 답장을 1~3문장으로 작성해 줘.`,
-          350
+          `[게시판 활동 맥락]\n${relatedTraces.slice(-4).join("\n") || "(일반 갤러리 주민)"}\n\n[최근 쪽지 내역]\n${history}\n\n"${targetNick}"의 다음 답장을 1~2문장으로 작성해 줘.`,
+          1024
         );
         if (res.reply) {
           state.dms[targetNick].push({
