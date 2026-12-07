@@ -114,6 +114,16 @@
       flex-shrink: 0;
     }
 
+    .admin-badge {
+      font-size: 9.5px;
+      background: #f59e0b;
+      color: #111827;
+      padding: 1px 5px;
+      border-radius: 4px;
+      font-weight: 800;
+      flex-shrink: 0;
+    }
+
     .header-sub {
       font-size: 10.5px;
       color: rgba(255, 255, 255, 0.82);
@@ -423,6 +433,17 @@
       border: 1px solid var(--danger);
       background: transparent;
       color: var(--danger);
+      padding: 4px 8px;
+      border-radius: 5px;
+      font-size: 11.5px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .edit-btn {
+      border: 1px solid var(--dc-accent);
+      background: transparent;
+      color: var(--dc-accent);
       padding: 4px 8px;
       border-radius: 5px;
       font-size: 11.5px;
@@ -811,6 +832,7 @@
         <div class="header-title">
           <span class="header-title-text" id="galTitleDisplay">아무말 마이너 갤러리</span>
           <span class="header-badge">MG</span>
+          <span class="admin-badge" id="adminBadge" style="display:none;">주딱</span>
         </div>
         <div class="header-sub" id="galSubDisplay">접속 1,428명 · 념글 10</div>
       </div>
@@ -821,7 +843,7 @@
           <span class="notif-dot" id="notifBadge" style="display:none;">0</span>
         </button>
         <button class="icon-btn" onclick="toggleDarkMode()">🌙</button>
-        <button class="icon-btn" onclick="openModal('settingsModal')">⚙️ API</button>
+        <button class="icon-btn" id="apiSettingsBtn" style="display:none;" onclick="openModal('settingsModal')">⚙️ API</button>
       </div>
     </div>
 
@@ -935,6 +957,51 @@
     </div>
   </div>
 
+  <!-- 관리자 게시글 수정 모달 -->
+  <div class="modal-backdrop" id="editPostModal" style="display:none;" onclick="closeModalOnBg(event, 'editPostModal')">
+    <div class="modal-card">
+      <div class="modal-title">
+        <span>🛠️ 관리자 게시글 수정</span>
+        <button class="back-btn" onclick="closeModal('editPostModal')">✕</button>
+      </div>
+
+      <input type="hidden" id="editPostId" />
+
+      <div class="write-row">
+        <div style="flex:1;">
+          <label class="field-label">말머리</label>
+          <select id="editPostCategory" class="write-select" style="width:100%;">
+            <option value="공지">공지</option>
+            <option value="유머/드립">유머/드립</option>
+            <option value="질문/정보">질문/정보</option>
+            <option value="썰/고민">썰/고민</option>
+          </select>
+        </div>
+        <div style="flex:1;">
+          <label class="field-label">작성자 닉네임</label>
+          <input type="text" id="editPostAuthor" class="write-input" style="width:100%;" />
+        </div>
+      </div>
+
+      <div>
+        <label class="field-label">제목</label>
+        <input type="text" id="editPostTitle" class="write-input" style="width:100%;" />
+      </div>
+
+      <div>
+        <label class="field-label">본문</label>
+        <textarea id="editPostContent" class="write-textarea" style="width:100%; min-height:160px;"></textarea>
+      </div>
+
+      <label style="display:flex; align-items:center; gap:6px; font-size:12.5px; font-weight:700; cursor:pointer;">
+        <input type="checkbox" id="editPostConcept" />
+        <span>개념글(★) 지정</span>
+      </label>
+
+      <button class="submit-btn" onclick="saveEditedPost()">수정 완료</button>
+    </div>
+  </div>
+
   <script>
     /* ================= PWA (웹앱 설치) 초기화 ================= */
     (function setupPwa() {
@@ -1026,12 +1093,78 @@
       currentPostId: null,
       replyTarget: null,
       currentDmNick: null,
-      nextPostId: 1004
+      nextPostId: 1004,
+      isAdmin: false
     };
 
     let autoTimer = null;
     let autoRunCount = 0;
     let isBusy = false;
+
+    /* ================= 두 손가락 길게 누르기 관리자 전환 ================= */
+    (function setupTwoFingerAdminToggle() {
+      let twoFingerTimer = null;
+      let startTouches = null;
+
+      function cancelTimer() {
+        if (twoFingerTimer) {
+          clearTimeout(twoFingerTimer);
+          twoFingerTimer = null;
+        }
+        startTouches = null;
+      }
+
+      document.addEventListener("touchstart", (e) => {
+        if (e.touches.length === 2) {
+          startTouches = [
+            { x: e.touches[0].clientX, y: e.touches[0].clientY },
+            { x: e.touches[1].clientX, y: e.touches[1].clientY }
+          ];
+          clearTimeout(twoFingerTimer);
+          twoFingerTimer = setTimeout(() => {
+            toggleAdminMode();
+            twoFingerTimer = null;
+          }, 800);
+        } else {
+          cancelTimer();
+        }
+      }, { passive: true });
+
+      document.addEventListener("touchmove", (e) => {
+        if (!twoFingerTimer || !startTouches || e.touches.length !== 2) return;
+        const d0 = Math.hypot(e.touches[0].clientX - startTouches[0].x, e.touches[0].clientY - startTouches[0].y);
+        const d1 = Math.hypot(e.touches[1].clientX - startTouches[1].x, e.touches[1].clientY - startTouches[1].y);
+        if (d0 > 25 || d1 > 25) {
+          cancelTimer();
+        }
+      }, { passive: true });
+
+      document.addEventListener("touchend", (e) => {
+        if (e.touches.length < 2) cancelTimer();
+      }, { passive: true });
+
+      document.addEventListener("touchcancel", cancelTimer, { passive: true });
+    })();
+
+    function toggleAdminMode() {
+      state.isAdmin = !state.isAdmin;
+      updateAdminUi();
+      if (!state.isAdmin) {
+        closeModal("settingsModal");
+        closeModal("editPostModal");
+      }
+      saveState();
+      render();
+      showToast(state.isAdmin ? "🛡️ 관리자(주딱) 모드로 전환되었습니다." : "👤 일반 회원 모드로 전환되었습니다.");
+      setTimeout(hideToast, 2200);
+    }
+
+    function updateAdminUi() {
+      const apiBtn = document.getElementById("apiSettingsBtn");
+      const adminBadge = document.getElementById("adminBadge");
+      if (apiBtn) apiBtn.style.display = state.isAdmin ? "inline-flex" : "none";
+      if (adminBadge) adminBadge.style.display = state.isAdmin ? "inline-block" : "none";
+    }
 
     function pushNavState(navObj) {
       try {
@@ -1042,6 +1175,11 @@
     window.addEventListener("popstate", (e) => {
       const sModal = document.getElementById("settingsModal");
       const nModal = document.getElementById("notifModal");
+      const eModal = document.getElementById("editPostModal");
+      if (eModal && eModal.style.display === "flex") {
+        eModal.style.display = "none";
+        return;
+      }
       if (sModal && sModal.style.display === "flex") {
         sModal.style.display = "none";
         return;
@@ -1087,6 +1225,7 @@
           if (!state.settings.apiKey) {
             state.settings.apiKey = legacyV2?.settings?.apiKey || legacyV1?.settings?.apiKey || "";
           }
+          state.isAdmin = Boolean(raw.isAdmin);
 
           const mergedMap = new Map();
           const addPosts = (arr) => {
@@ -1118,6 +1257,7 @@
       if (state.settings.darkMode) {
         document.body.classList.add("dark");
       }
+      updateAdminUi();
       updateHeaderInfo();
       updateBadges();
       try {
@@ -1132,13 +1272,13 @@
           posts: state.posts,
           notifs: state.notifs,
           dms: state.dms,
-          nextPostId: state.nextPostId
+          nextPostId: state.nextPostId,
+          isAdmin: state.isAdmin
         }));
       } catch (_) {}
       updateBadges();
     }
 
-    /* 제목 정규화 및 중복 판별 유틸 */
     function normalizeTitle(t) {
       return String(t || "").replace(/\s+/g, "").replace(/[^\w가-힣]/g, "").toLowerCase();
     }
@@ -1157,11 +1297,9 @@
       });
     }
 
-    /* 이미 쌓인 중복 게시글 일괄 정리 (오래된 원본만 남기고 최신 중복분 제거) */
     function removeDuplicatePosts() {
       const notices = state.posts.filter((p) => p.category === "공지");
       const normals = state.posts.filter((p) => p.category !== "공지");
-      // 오래된 글(id 작은 순)부터 순회하면서 첫 번째 글만 유지
       const ascending = [...normals].sort((a, b) => a.id - b.id);
       const kept = [];
       let removedCount = 0;
@@ -1270,8 +1408,12 @@
       }
 
       if (!state.settings.apiKey) {
-        alert("먼저 [⚙️ API] 버튼을 눌러 API 키를 입력해 주세요!");
-        openModal("settingsModal");
+        if (state.isAdmin) {
+          alert("먼저 [⚙️ API] 버튼을 눌러 API 키를 입력해 주세요!");
+          openModal("settingsModal");
+        } else {
+          alert("API 키가 설정되지 않았습니다. 두 손가락으로 화면을 꾹 눌러 관리자 모드 전환 후 API 키를 설정해 주세요.");
+        }
         return;
       }
 
@@ -1393,16 +1535,83 @@
     }
 
     function deletePost(postId) {
-      if (!confirm("이 게시글을 삭제할까요?")) return;
+      const post = state.posts.find((p) => p.id === postId);
+      if (!post) return;
+      if (!state.isAdmin && !post.isUserPost) {
+        alert("삭제 권한이 없습니다.");
+        return;
+      }
+      if (!confirm(state.isAdmin && !post.isUserPost ? "[관리자 권한] 이 게시글을 삭제할까요?" : "이 게시글을 삭제할까요?")) return;
       state.posts = state.posts.filter((p) => p.id !== postId);
       saveState();
+      updateHeaderInfo();
       goHome(true);
+    }
+
+    function openEditPostModal(postId) {
+      const post = state.posts.find((p) => p.id === postId);
+      if (!post) return;
+      if (!state.isAdmin && !post.isUserPost) {
+        alert("수정 권한이 없습니다.");
+        return;
+      }
+      document.getElementById("editPostId").value = post.id;
+      document.getElementById("editPostCategory").value = post.category;
+      document.getElementById("editPostAuthor").value = post.author;
+      document.getElementById("editPostTitle").value = post.title;
+      document.getElementById("editPostContent").value = post.content;
+      document.getElementById("editPostConcept").checked = Boolean(post.isConcept);
+      document.getElementById("editPostModal").style.display = "flex";
+    }
+
+    function saveEditedPost() {
+      const postId = Number(document.getElementById("editPostId").value);
+      const post = state.posts.find((p) => p.id === postId);
+      if (!post) return;
+      if (!state.isAdmin && !post.isUserPost) return;
+
+      const title = document.getElementById("editPostTitle").value.trim();
+      const content = document.getElementById("editPostContent").value.trim();
+      const author = document.getElementById("editPostAuthor").value.trim() || post.author;
+      const category = document.getElementById("editPostCategory").value;
+      const isConcept = document.getElementById("editPostConcept").checked;
+
+      if (!title || !content) {
+        alert("제목과 본문을 모두 입력해 주세요.");
+        return;
+      }
+
+      post.category = category;
+      post.author = author;
+      post.isGonik = !author.startsWith("ㅇㅇ(");
+      post.title = title;
+      post.content = content;
+      post.isConcept = isConcept;
+
+      // 공지 변경 여부에 따른 정렬 유지
+      const notices = state.posts.filter((p) => p.category === "공지");
+      const normals = state.posts.filter((p) => p.category !== "공지").sort((a, b) => b.id - a.id);
+      state.posts = [...notices, ...normals];
+
+      saveState();
+      updateHeaderInfo();
+      closeModal("editPostModal");
+      render();
+      showToast("게시글이 수정되었습니다.");
+      setTimeout(hideToast, 1800);
     }
 
     function deleteComment(postId, commentId) {
       const post = state.posts.find((p) => p.id === postId);
       if (!post) return;
-      if (!confirm("이 댓글을 삭제할까요?")) return;
+      const comment = post.comments.find((c) => c.id === commentId);
+      if (!comment) return;
+      const isMyComment = Boolean(comment.isMine || (post.isUserPost && comment.author === post.author));
+      if (!state.isAdmin && !isMyComment) {
+        alert("댓글 삭제 권한이 없습니다.");
+        return;
+      }
+      if (!confirm(state.isAdmin && !isMyComment ? "[관리자 권한] 이 댓글을 삭제할까요?" : "이 댓글을 삭제할까요?")) return;
       post.comments = post.comments.filter((c) => c.id !== commentId);
       saveState();
       render();
@@ -1416,6 +1625,7 @@
 
     function openModal(id) {
       if (id === "settingsModal") {
+        if (!state.isAdmin) return;
         document.getElementById("cfgProvider").value = state.settings.provider;
         document.getElementById("cfgApiKey").value = state.settings.apiKey;
         document.getElementById("cfgModel").value = state.settings.model;
@@ -1605,8 +1815,12 @@
     async function callLLM(systemPrompt, userPrompt, maxTokens = 4096) {
       const { provider, apiKey, model } = state.settings;
       if (!apiKey) {
-        alert("우측 상단 [⚙️ API] 버튼을 눌러 OpenRouter 또는 Google AI Studio API 키를 먼저 입력해 주세요!");
-        openModal("settingsModal");
+        if (state.isAdmin) {
+          alert("우측 상단 [⚙️ API] 버튼을 눌러 OpenRouter 또는 Google AI Studio API 키를 먼저 입력해 주세요!");
+          openModal("settingsModal");
+        } else {
+          alert("API 키가 설정되지 않았습니다. 두 손가락으로 화면을 꾹 눌러 관리자 모드 전환 후 API 키를 설정해 주세요.");
+        }
         throw new Error("NO_API_KEY");
       }
 
@@ -1718,7 +1932,7 @@
       }
     }
 
-    /* ================= AI 액션 1: 갤러리 새로고침 (완전 랜덤 + 중복 원천 차단) ================= */
+    /* ================= AI 액션 1: 갤러리 새로고침 ================= */
     async function refreshGalleryPosts(isAuto = false) {
       if (isBusy) return;
       isBusy = true;
@@ -1735,7 +1949,6 @@
         const newPostCount = isAuto ? randInt(0, 2) : randInt(1, 3);
         const lateCommentCount = normalPosts.length > 0 ? randInt(1, 4) : 0;
 
-        // 매번 다른 랜덤 주제 힌트 부여 (AI가 같은 소재를 반복 생성하는 것 방지)
         const topicSeeds = [
           "직장/알바 진상 썰", "자취/요리/배달음식", "IT/스마트폰/PC 견적 질문",
           "연애/소개팅/썸 고민", "헬스/다이어트/건강 팁", "재테크/청약/카드 혜택 질문",
@@ -1851,7 +2064,6 @@ ${oldCandidates || "(없음)"}
           }
         });
 
-        // 코드 레벨 중복 필터링 적용 후 새 글 등록
         newPosts.reverse().forEach((np) => {
           if (!np.title || isDuplicateTitle(np.title, normals)) return;
           const pid = state.nextPostId++;
@@ -2072,7 +2284,6 @@ JSON으로 생성해 줘.`;
           }
         });
 
-        // 코드 레벨 중복 필터링 적용
         if (result.newGalleryPost && result.newGalleryPost.title && !isDuplicateTitle(result.newGalleryPost.title, normalPosts)) {
           const np = result.newGalleryPost;
           const pid = state.nextPostId++;
@@ -2369,12 +2580,14 @@ JSON만 출력: { "reply": "답장 텍스트" }`;
       } else if (state.view === "detail") {
         const post = state.posts.find((p) => p.id === state.currentPostId);
         if (!post) return goHome(false);
+        const canEditOrDeletePost = state.isAdmin || post.isUserPost;
 
         container.innerHTML = `
           <div class="detail-header">
             <button class="back-btn" onclick="history.back()">← 목록으로</button>
             <div style="display:flex; gap:6px; align-items:center;">
-              ${post.isUserPost ? `<button class="del-btn" onclick="deletePost(${post.id})">삭제</button>` : ""}
+              ${canEditOrDeletePost ? `<button class="edit-btn" onclick="openEditPostModal(${post.id})">수정</button>` : ""}
+              ${canEditOrDeletePost ? `<button class="del-btn" onclick="deletePost(${post.id})">삭제</button>` : ""}
               <button class="search-btn" style="padding:5px 10px; font-size:11.5px;" onclick="generateAiRepliesForPost(state.posts.find(p=>p.id===${post.id}))">+ 댓글 더 불러오기</button>
             </div>
           </div>
@@ -2410,6 +2623,7 @@ JSON만 출력: { "reply": "답장 텍스트" }`;
           <div>
             ${post.comments.map((c) => {
               const isMyComment = Boolean(c.isMine || (post.isUserPost && c.author === post.author));
+              const canDeleteComment = state.isAdmin || isMyComment;
               return `
               <div class="comment-item ${c.replyTo ? "reply" : ""} ${isMyComment ? "mine" : ""}">
                 <div class="comment-top">
@@ -2421,7 +2635,7 @@ JSON만 출력: { "reply": "답장 텍스트" }`;
                   <div class="comment-actions">
                     <span>${c.time}</span>
                     <span style="font-weight:700; color:var(--dc-accent);" onclick="setReplyTarget('${escapeHtml(c.author)}')">답글</span>
-                    ${isMyComment ? `<span style="font-weight:700; color:var(--danger);" onclick="deleteComment(${post.id}, ${c.id})">삭제</span>` : ""}
+                    ${canDeleteComment ? `<span style="font-weight:700; color:var(--danger);" onclick="deleteComment(${post.id}, ${c.id})">삭제</span>` : ""}
                   </div>
                 </div>
                 <div class="comment-text">${c.replyTo ? `<span class="mention">@${escapeHtml(c.replyTo)}</span>` : ""}${escapeHtml(c.text)}</div>
